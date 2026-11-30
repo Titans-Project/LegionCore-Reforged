@@ -1207,6 +1207,8 @@ uint32 Unit::DealDamage(Unit* victim, uint32 damage, CleanDamage const* cleanDam
     if (victim->IsPlayer())
         victim->ToPlayer()->UpdateAchievementCriteria(CRITERIA_TYPE_HIGHEST_HIT_RECEIVED, damage);
 
+    damage /= victim->GetHealthMultiplierForTarget(this);
+
     // a player on a multi-seat mount is a vehicle too, but not a creature
     if (victim->IsCreature() && (!victim->IsControlledByPlayer() || victim->IsVehicle()))
     {
@@ -1251,7 +1253,8 @@ uint32 Unit::DealDamage(Unit* victim, uint32 damage, CleanDamage const* cleanDam
         if (victim->IsPlayer())
             victim->ToPlayer()->UpdateAchievementCriteria(CRITERIA_TYPE_TOTAL_DAMAGE_RECEIVED, damage);
 
-        victim->ModifyHealth(-static_cast<int32>(damage), this);
+        // the blow was brought to the real health above: giving the attacker would take it through that scale a second time
+        victim->ModifyHealth(-static_cast<int32>(damage));
 
         if (damagetype == DIRECT_DAMAGE || damagetype == SPELL_DIRECT_DAMAGE)
             victim->RemoveAurasWithInterruptFlags(AURA_INTERRUPT_FLAG_DIRECT_DAMAGE, spellProto ? spellProto->Id : 0, spellProto ? spellProto->Id : 0);
@@ -25632,17 +25635,6 @@ void Unit::BuildValuesUpdate(uint8 updateType, ByteBuffer* data, Player* target)
                             appendValue &= ~UNIT_NPC_FLAG2_SHIPMENT_CRAFTER;
 
                 *data << uint32(appendValue);
-            }
-            // a creature that scales shows each player its health at that player's level, the scale the blows are taken from
-            else if (creature && creature->HasScalableLevels() && index >= UNIT_FIELD_HEALTH && index < UNIT_FIELD_HEALTH + 2)
-            {
-                uint64 const health = GetHealth(target);
-                *data << uint32(index == UNIT_FIELD_HEALTH ? PAIR64_LOPART(health) : PAIR64_HIPART(health));
-            }
-            else if (creature && creature->HasScalableLevels() && index >= UNIT_FIELD_MAX_HEALTH && index < UNIT_FIELD_MAX_HEALTH + 2)
-            {
-                uint64 const maxHealth = GetMaxHealth(target);
-                *data << uint32(index == UNIT_FIELD_MAX_HEALTH ? PAIR64_LOPART(maxHealth) : PAIR64_HIPART(maxHealth));
             }
             else if (index == UNIT_FIELD_AURA_STATE)
             {
