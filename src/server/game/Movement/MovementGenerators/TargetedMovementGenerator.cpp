@@ -11,6 +11,7 @@
 ////////////////////////////////////////////
 
 #include "TargetedMovementGenerator.h"
+#include "CharmInfo.h"
 #include "Creature.h"
 #include "CreatureAI.h"
 #include "MoveSpline.h"
@@ -553,6 +554,10 @@ bool FollowMovementGenerator<Creature>::DoUpdate(Creature& owner, uint32 diff)
 
             owner.SetFacingTo(target->GetOrientation());
         }
+        // a pet sent back while already in place never moves, so never arrives: it stayed "returning" and refused every
+        // attack, its owner's included, turning on the spot
+        else if (followingMaster && !owner.HasUnitState(UNIT_STATE_FOLLOW_MOVE) && owner.GetCharmInfo() && owner.GetCharmInfo()->IsReturning())
+            MovementInform(owner);
     }
     else
     {
