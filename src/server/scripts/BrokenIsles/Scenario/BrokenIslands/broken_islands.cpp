@@ -23,7 +23,6 @@ The Broken Islands Scenario
 #include "CreatureGroups.h"
 // #include "PrecompiledHeaders/ScriptPCH.h"
 
-#define GOSSIP_ACCEPT_DUEL      "Let''s duel"
 #define EVENT_SPECIAL 20
 
 enum eDuelEnums
@@ -44,6 +43,7 @@ enum eDuelEnums
     SPELL_DUEL_FLAG = 52991,
 
     QUEST_42782 = 42782,
+    GOSSIP_MENU_DUEL = 19861,
     QUEST_44281 = 44281,
     FACTION_HOSTILE = 2068
 };
@@ -79,6 +79,7 @@ public:
             int32 uiSayId = rand() % (sizeof(_m_auiRandomSay) / sizeof(int32));
             DoScriptText(_m_auiRandomSay[uiSayId], creature, player);
 
+            player->RemoveGameObject(SPELL_DUEL_FLAG, true);
             player->CastSpell(creature, SPELL_DUEL, false);
             player->CastSpell(player, SPELL_DUEL_FLAG, true);
         }
@@ -97,7 +98,7 @@ public:
             if (player->isInCombat() || creature->isInCombat())
                 return true;
 
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_ACCEPT_DUEL, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
+            player->ADD_GOSSIP_ITEM_DB(GOSSIP_MENU_DUEL, 0, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
             player->SEND_GOSSIP_MENU(player->GetGossipTextId(creature), creature->GetGUID());
         }
         return true;
@@ -123,6 +124,11 @@ public:
 
         void Reset() override
         {
+            // every way a duel ends (won, given up, fled, died) comes back here: the flag goes with it
+            if (!m_uiDuelerGUID.IsEmpty())
+                if (Player* dueler = ObjectAccessor::GetPlayer(*me, m_uiDuelerGUID))
+                    dueler->RemoveGameObject(SPELL_DUEL_FLAG, true);
+
             lose = false;
             me->RestoreFaction();
             CombatAI::Reset();
@@ -156,12 +162,16 @@ public:
 
                     if (!lose)
                     {
-                        if (Player* plr = pDoneBy->ToPlayer())
+                        // the pet may land the last blow: the duel is still its owner's
+                        Player* plr = pDoneBy->GetCharmerOrOwnerPlayerOrPlayerItself();
+                        if (plr)
+                        {
                             plr->KilledMonsterCredit(108722);
-
-                        pDoneBy->RemoveGameObject(SPELL_DUEL_FLAG, true);
+                            plr->RemoveGameObject(SPELL_DUEL_FLAG, true);
+                            plr->AttackStop();
+                        }
                         pDoneBy->AttackStop();
-                        me->CastSpell(pDoneBy, SPELL_DUEL_VICTORY, true);
+                        me->CastSpell(plr ? plr : pDoneBy, SPELL_DUEL_VICTORY, true);
                         lose = true;
                         me->CastSpell(me, 7267, true);
                         me->RestoreFaction();
