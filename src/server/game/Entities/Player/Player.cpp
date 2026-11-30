@@ -5756,7 +5756,8 @@ void Player::_LoadSpellCooldowns(PreparedQueryResult result)
             if (db_time <= curTime)
                 continue;
 
-            AddSpellCooldown(spell_id, item_id, (double)db_time);
+            // the database keeps the end in Unix time, memory on the steady clock of getPreciseTime()
+            AddSpellCooldown(spell_id, item_id, getPreciseTime() + double(db_time - curTime));
 
             TC_LOG_DEBUG("sql.sql", "Player (GUID: %u) spell %u, item %u cooldown loaded (%u secs).", GetGUIDLow(), spell_id, item_id, uint32(db_time-curTime));
         }
@@ -5770,8 +5771,11 @@ void Player::_SaveSpellCooldowns(CharacterDatabaseTransaction& trans)
     stmt->setUInt64(0, GetGUIDLow());
     trans->Append(stmt);
 
-    time_t curTime = GameTime::GetGameTime();
-    time_t infTime = curTime + infinityCooldownDelayCheck;
+    // memory holds the ends on the steady clock of getPreciseTime(), the database in Unix time: compared to the Unix time,
+    // every cooldown looked over and was dropped instead of saved
+    double const curTime = getPreciseTime();
+    double const infTime = curTime + infinityCooldownDelayCheck;
+    time_t const unixTime = GameTime::GetGameTime();
 
     bool first_round = true;
     std::ostringstream ss;
@@ -5791,7 +5795,7 @@ void Player::_SaveSpellCooldowns(CharacterDatabaseTransaction& trans)
             // next new/changed record prefix
             else
                 ss << ',';
-            ss << '(' << GetGUIDLow() << ',' << itr->first << ',' << itr->second.itemid << ',' << uint64(itr->second.end) << ')';
+            ss << '(' << GetGUIDLow() << ',' << itr->first << ',' << itr->second.itemid << ',' << uint64(unixTime + std::ceil(itr->second.end - curTime)) << ')';
             ++itr;
         }
         else
@@ -30705,8 +30709,9 @@ void Player::SendInitialPacketsAfterAddToMap(bool login)
 
 void Player::SendSpellHistoryData()
 {
-    time_t curTime = GameTime::GetGameTime();
-    time_t infTime = curTime + infinityCooldownDelayCheck;
+    // the ends are on the steady clock of getPreciseTime(): against the Unix time every cooldown was sent as over
+    double const curTime = getPreciseTime();
+    double const infTime = curTime + infinityCooldownDelayCheck;
 
     WorldPackets::Spells::SendSpellHistory history;
     history.Entries.reserve(m_spellCooldowns.size());
@@ -30718,7 +30723,7 @@ void Player::SendSpellHistoryData()
         if (!info)
             continue;
 
-        time_t cooldown = itr->second.end > curTime ? (itr->second.end - curTime) * static_cast<int64>(IN_MILLISECONDS) : 0;
+        int32 cooldown = itr->second.end > curTime ? int32(std::min<double>((itr->second.end - curTime) * IN_MILLISECONDS, double(std::numeric_limits<int32>::max()))) : 0;
 
         entryData.SpellID = itr->first;
         entryData.ItemID = itr->second.itemid;
