@@ -2946,7 +2946,7 @@ bool Creature::IsImmunedToSpell(SpellInfo const* spellInfo)
         return false;
 
     // Creature is immune to main mechanic of the spell
-    if (!isPet() && (GetCreatureTemplate()->MechanicImmuneMask & (1 << (spellInfo->Categories.Mechanic - 1))))
+    if (!isPet() && !spellInfo->HasAttribute(SPELL_ATTR0_UNAFFECTED_BY_INVULNERABILITY) && (GetCreatureTemplate()->MechanicImmuneMask & (1 << (spellInfo->Categories.Mechanic - 1))))
         return true;
 
     //if (spellInfo->HasAttribute(SPELL_ATTR5_CANT_IMMUNITY_SPELL))
@@ -2980,7 +2980,8 @@ bool Creature::IsImmunedToSpellEffect(SpellInfo const* spellInfo, uint32 index) 
     if ((spellInfo->EffectMask & (1 << index)) == 0)
         return false;
 
-    if (!isPet() && (GetCreatureTemplate()->MechanicImmuneMask & (1 << (spellInfo->GetEffect(index, GetSpawnMode())->Mechanic - 1))))
+    // encounter mechanics meant to stop a boss (Void Tear on Zuraal, Blowback on the Maiden of Vigilance) carry this attribute
+    if (!isPet() && !spellInfo->HasAttribute(SPELL_ATTR0_UNAFFECTED_BY_INVULNERABILITY) && (GetCreatureTemplate()->MechanicImmuneMask & (1 << (spellInfo->GetEffect(index, GetSpawnMode())->Mechanic - 1))))
         return true;
 
     //if (spellInfo->HasAttribute(SPELL_ATTR5_CANT_IMMUNITY_SPELL))
