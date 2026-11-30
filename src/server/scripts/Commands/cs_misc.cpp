@@ -2020,15 +2020,39 @@ public:
 
         std::vector<uint32> bonusListIDs = sObjectMgr->GetItemBonusTree(itemId, context, player->getLevel());
 
+        // item level bonuses add up: one on top of the item's own makes an item no player can get (a 7.3.5 legendary
+        // given its 1000 twice over reaches 1090, and its required level falls with it)
+        auto changesItemLevel = [](uint32 bonusListId)
+        {
+            if (DB2Manager::ItemBonusList const* bonuses = sDB2Manager.GetItemBonusList(bonusListId))
+                for (ItemBonusEntry const* entry : *bonuses)
+                    if (entry->Type == ITEM_BONUS_ITEM_LEVEL)
+                        return true;
+            return false;
+        };
+        auto hasItemLevelBonus = [&]()
+        {
+            return std::any_of(bonusListIDs.begin(), bonusListIDs.end(), changesItemLevel);
+        };
+
+        // the link's own item level stays out when the item already has one: the item tree is what follows the
+        // difficulty the link was taken at
         for (uint32 linkBonus : linkBonusListIDs)
             if (std::find(bonusListIDs.begin(), bonusListIDs.end(), linkBonus) == bonusListIDs.end())
-                bonusListIDs.push_back(linkBonus);
+                if (!changesItemLevel(linkBonus) || !hasItemLevelBonus())
+                    bonusListIDs.push_back(linkBonus);
 
+        // an item level asked for by hand replaces the item's own instead of adding to it
         if (bonus)
         {
             Tokenizer BonusListID(bonus, ':');
             for (char const* token : BonusListID)
-                bonusListIDs.push_back(atol(token));
+            {
+                uint32 const bonusId = atol(token);
+                if (changesItemLevel(bonusId))
+                    bonusListIDs.erase(std::remove_if(bonusListIDs.begin(), bonusListIDs.end(), changesItemLevel), bonusListIDs.end());
+                bonusListIDs.push_back(bonusId);
+            }
         }
 
         Item* item = playerTarget->StoreNewItem(dest, itemId, true, Item::GenerateItemRandomPropertyId(itemId), GuidSet(), bonusListIDs);
