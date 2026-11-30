@@ -1,3 +1,11 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+////////////////////////////////////////////
+
 /*
     Dungeon : Violet Hold Legion 100-110
 */
@@ -954,8 +962,10 @@ struct npc_violet_hold_guard_leg : public ScriptedAI
             if (searchTimer <= diff)
             {
                 searchTimer = 1000;
+                // the nearest attackable unit can be a player's pet left neutral (game master mode, faction 35): only demons are hunted
                 if (Unit* demon = me->SelectNearestTarget(30.0f))
-                    AttackStart(demon);
+                    if (!demon->IsControlledByPlayer() && me->IsHostileTo(demon))
+                        AttackStart(demon);
             }
             else
                 searchTimer -= diff;
