@@ -1902,7 +1902,8 @@ void Loot::BuildLootResponse(WorldPackets::Loot::LootResponse& packet, Player* v
 
             if (canLoot)
             {
-                lootCurrency.CurrencyID = item.item.ItemID;
+                // a loot table currency keeps its id in CurrencyID, ItemID left at 0: the window drew an empty slot
+                lootCurrency.CurrencyID = item.item.CurrencyID ? item.item.CurrencyID : item.item.ItemID;
                 lootCurrency.Quantity = item.count;
                 lootCurrency.LootListID = item.LootListID ? item.LootListID : ci->index+1;
                 lootCurrency.UIType = LOOT_ITEM_UI_NORMAL;

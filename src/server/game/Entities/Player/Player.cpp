@@ -33240,7 +33240,8 @@ bool Player::AutoStoreLoot(uint8 bag, uint8 slot, uint32 loot_id, LootStore cons
 
         if (lootItem->currency)
         {
-            uint32 id = lootItem->item.ItemID;
+            // a loot table currency keeps its id in CurrencyID, ItemID left at 0: it was skipped and never given
+            uint32 id = lootItem->item.CurrencyID ? lootItem->item.CurrencyID : lootItem->item.ItemID;
             if (!sCurrencyTypesStore.LookupEntry(id))
                 continue;
 
