@@ -15,7 +15,9 @@
 #include "MMapFactory.h"
 #include "MoveSpline.h"
 #include "warden_prison_routes.h"
+#include "ConditionMgr.h"
 #include <functional>
+#include <mutex>
 
 static void VaultWardOpenFor(WorldObject* from, ObjectGuid const& viewer, uint32 duration);
 
@@ -3459,6 +3461,228 @@ public:
     }
 };
 
+Position const DeadwindDalaranLanding = { -11099.8f, -2212.36f, 757.83f, 1.32f };
+
+static void HoldOverDalaran(Player* player, uint32 heldMs, uint32 waitedMs);
+
+// A slow client may still drop the demon hunter through a city it has not drawn yet: during the next minute, one found
+// far below the landing, under Dalaran, is taken back up and held again
+static void WatchFallFromDalaran(Player* player, uint32 watchedMs)
+{
+    player->AddDelayedEvent(500, [player, watchedMs]() -> void
+    {
+        if (player->GetMapId() != 0 || player->IsBeingTeleported() || player->GetQuestStatus(44663) != QUEST_STATUS_INCOMPLETE)
+            return;
+
+        if (player->GetPositionZ() < DeadwindDalaranLanding.GetPositionZ() - 40.0f && player->GetDistance2d(-11088.3f, -1993.4f) < 350.0f)
+        {
+            player->SetControlled(true, UNIT_STATE_ROOT);
+            player->SetDisableGravity(true);
+            player->NearTeleportTo(DeadwindDalaranLanding);
+            HoldOverDalaran(player, 0, 0);
+            return;
+        }
+
+        if (watchedMs < 60000)
+            WatchFallFromDalaran(player, watchedMs + 500);
+    });
+}
+
+// Dalaran over Deadwind Pass is one huge object the client shows seconds after the arrival: the demon hunter hangs in the
+// air until landed there, then 5 s more (20 s at most); only then is the portal objective given, which shows the creatures
+// of the city (phase 7552), so that they stand on drawn ground instead of falling through it
+static void HoldOverDalaran(Player* player, uint32 heldMs, uint32 waitedMs)
+{
+    player->AddDelayedEvent(250, [player, heldMs, waitedMs]() -> void
+    {
+        bool const arrived = player->GetMapId() == 0 && !player->IsBeingTeleported() && player->GetDistance2d(DeadwindDalaranLanding.GetPositionX(), DeadwindDalaranLanding.GetPositionY()) < 30.0f;
+        uint32 const held = arrived ? heldMs + 250 : heldMs;
+        if (held < 5000 && waitedMs < 20000)
+        {
+            HoldOverDalaran(player, held, waitedMs + 250);
+            return;
+        }
+        player->SetControlled(false, UNIT_STATE_ROOT);
+        player->SetDisableGravity(false);
+        if (!arrived)
+            return;
+
+        player->KilledMonsterCredit(113762);
+        WatchFallFromDalaran(player, 0);
+    });
+}
+
+// Dalaran over Deadwind Pass under attack: the defenders and the demons standing side by side fight each other, whatever their
+// factions say (the Sunreavers' does not count the Legion as an enemy; the demons are of the Legion without the PvP flag, 2898,
+// which a sanctuary forbids to strike). Between them the defenders hold above 40 % of their
+// health, and a demon falls one to two minutes after its first wound however many strike it, its corpse gone 5 s later
+// (it comes back 10 s after that)
+struct npc_deadwind_dalaran_fighter : public ScriptedAI
+{
+    explicit npc_deadwind_dalaran_fighter(Creature* creature) : ScriptedAI(creature) { }
+
+    uint32 _lookTimer = 1000;
+    uint32 _woundedAt = 0;
+    uint32 _fallAfter = 0;
+
+    void Reset() override
+    {
+        _woundedAt = 0;
+    }
+
+    void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType /*dmgType*/) override
+    {
+        if (!attacker || attacker->IsControlledByPlayer() || !attacker->IsCreature())
+            return;
+
+        if (me->getFaction() != 2898)
+        {
+            uint64 const floor = me->CountPctFromMaxHealth(40);
+            damage = me->GetHealth() > floor ? uint32(std::min<uint64>(damage, me->GetHealth() - floor)) : 0;
+            return;
+        }
+
+        if (!_woundedAt)
+        {
+            _woundedAt = getMSTime();
+            _fallAfter = urand(60, 120) * IN_MILLISECONDS;
+        }
+
+        // the health left follows the time left
+        uint32 const elapsed = std::min(getMSTimeDiff(_woundedAt, getMSTime()), _fallAfter);
+        uint64 const allowed = std::max<uint64>(1, me->GetMaxHealth() * uint64(_fallAfter - elapsed) / _fallAfter);
+        if (elapsed < _fallAfter)
+            damage = me->GetHealth() > allowed ? uint32(std::min<uint64>(damage, me->GetHealth() - allowed)) : 0;
+        if (damage >= me->GetHealth())
+            me->SetCorpseDelay(5);
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        if (UpdateVictim())
+        {
+            DoMeleeAttackIfReady();
+            return;
+        }
+
+        if (_lookTimer > diff)
+        {
+            _lookTimer -= diff;
+            return;
+        }
+        _lookTimer = 1000;
+
+        bool const demon = me->getFaction() == 2898;
+        std::list<Creature*> around;
+        me->GetCreatureListInGrid(around, 8.0f);
+        Creature* foe = nullptr;
+        for (Creature* other : around)
+        {
+            if (other == me || !other->IsAlive() || (other->getFaction() == 2898) == demon
+                || other->GetScriptName() != "npc_deadwind_dalaran_fighter" || !me->IsWithinLOSInMap(other))
+                continue;
+            if (!foe || me->GetDistance(other) < me->GetDistance(foe))
+                foe = other;
+        }
+        if (foe)
+            AttackStart(foe);
+    }
+};
+
+// The creatures of Dalaran over Deadwind Pass (phase 7552) are shown 5 s after the demon hunter enters Deadwind Pass, however
+// it comes (portal, login, flight): the city, one huge object, is drawn by then, and they stand on it instead of falling through it
+static std::map<ObjectGuid, uint32> DeadwindArrivals;
+static std::mutex DeadwindArrivalsLock;
+
+class player_deadwind_dalaran_arrival : public PlayerScript
+{
+public:
+    player_deadwind_dalaran_arrival() : PlayerScript("player_deadwind_dalaran_arrival") { }
+
+    void OnUpdateZone(Player* player, uint32 newZone, uint32 /*newArea*/) override
+    {
+        if (newZone != 41)
+            return;
+
+        {
+            std::lock_guard<std::mutex> guard(DeadwindArrivalsLock);
+            DeadwindArrivals[player->GetGUID()] = getMSTime();
+        }
+        PhaseUpdateData hide;
+        hide.AddConditionType(CONDITION_QUEST_OBJECTIVE_DONE);
+        player->GetPhaseMgr().NotifyConditionChanged(hide);
+
+        player->AddDelayedEvent(5000, [player]() -> void
+        {
+            PhaseUpdateData show;
+            show.AddConditionType(CONDITION_QUEST_OBJECTIVE_DONE);
+            player->GetPhaseMgr().NotifyConditionChanged(show);
+        });
+    }
+};
+
+class condition_deadwind_dalaran_drawn : public ConditionScript
+{
+public:
+    condition_deadwind_dalaran_drawn() : ConditionScript("condition_deadwind_dalaran_drawn") { }
+
+    bool OnConditionCheck(Condition* /*condition*/, ConditionSourceInfo& sourceInfo) override
+    {
+        Player* player = sourceInfo.mConditionTargets[0] ? sourceInfo.mConditionTargets[0]->ToPlayer() : nullptr;
+        if (!player)
+            return true;
+
+        std::lock_guard<std::mutex> guard(DeadwindArrivalsLock);
+        auto itr = DeadwindArrivals.find(player->GetGUID());
+        if (itr == DeadwindArrivals.end())
+            return true;
+        if (getMSTimeDiff(itr->second, getMSTime()) < 5000)
+            return false;
+        DeadwindArrivals.erase(itr);
+        return true;
+    }
+};
+
+// 228326, 228327 Portal to Dalaran (In the Blink of an Eye), from Stormwind Keep and the Cleft of Shadow to Dalaran over Deadwind Pass
+class spell_dh_portal_to_deadwind_dalaran : public SpellScriptLoader
+{
+public:
+    spell_dh_portal_to_deadwind_dalaran() : SpellScriptLoader("spell_dh_portal_to_deadwind_dalaran") { }
+
+    class spell_dh_portal_to_deadwind_dalaran_SpellScript : public SpellScript
+    {
+        PrepareSpellScript(spell_dh_portal_to_deadwind_dalaran_SpellScript);
+
+        void HandleBeforeCast()
+        {
+            Player* player = GetCaster() ? GetCaster()->ToPlayer() : nullptr;
+            if (!player)
+                return;
+
+            player->SetControlled(true, UNIT_STATE_ROOT);
+            player->SetDisableGravity(true);
+            HoldOverDalaran(player, 0, 0);
+        }
+
+        // the objective is given at the end of the hold
+        void HandleCredit(SpellEffIndex effIndex)
+        {
+            PreventHitDefaultEffect(effIndex);
+        }
+
+        void Register() override
+        {
+            BeforeCast += SpellCastFn(spell_dh_portal_to_deadwind_dalaran_SpellScript::HandleBeforeCast);
+            OnEffectHitTarget += SpellEffectFn(spell_dh_portal_to_deadwind_dalaran_SpellScript::HandleCredit, EFFECT_1, SPELL_EFFECT_KILL_CREDIT);
+        }
+    };
+
+    SpellScript* GetSpellScript() const override
+    {
+        return new spell_dh_portal_to_deadwind_dalaran_SpellScript();
+    }
+};
+
 // Entering the Tomb of the Penitent after breaking out, Bastillax taunts the demon hunter in a talking head; he does it again
 // when the demon hunter steps off the elevator onto the top of the Vault (Up to the Top)
 class player_vault_bastillax_taunt : public PlayerScript
@@ -3557,6 +3781,10 @@ void AddSC_warden_prison()
     RegisterCreatureAI(npc_vault_bastillax_ally);
     new spell_vault_follower_choice();
     new npc_dh_khadgar_call_of_war();
+    new spell_dh_portal_to_deadwind_dalaran();
+    RegisterCreatureAI(npc_deadwind_dalaran_fighter);
+    new player_deadwind_dalaran_arrival();
+    new condition_deadwind_dalaran_drawn();
     RegisterCreatureAI(npc_vault_explosive_eye);
     RegisterCreatureAI(npc_vault_seeping_eye);
     new npc_q39682();
