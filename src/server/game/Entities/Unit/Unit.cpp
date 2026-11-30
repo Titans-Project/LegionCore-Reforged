@@ -2682,9 +2682,8 @@ bool Unit::IsDamageReducedByArmor(SpellSchoolMask schoolMask, SpellInfo const* s
 
 uint32 Unit::CalcArmorReducedDamage(Unit* attacker, Unit* victim, uint32 const damage, SpellInfo const* spellInfo)
 {
+    // already the armor at the level the attacker sees a scaling creature at: scaling it again squared the level ratio
     float armor = float(victim->GetArmor(this));
-
-    armor *= victim->GetArmorMultiplierForTarget(attacker);
 
     // bypass enemy armor by SPELL_AURA_BYPASS_ARMOR_FOR_CASTER
     int32 armorBypassPct = 0;

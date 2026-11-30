@@ -4061,23 +4061,6 @@ float Creature::GetDamageMultiplierForTarget(WorldObject const* target) const
     return GetBaseDamageForLevel(levelForTarget) / GetBaseDamageForLevel(getLevel());
 }
 
-float Creature::GetBaseArmorForLevel(uint8 level) const
-{
-    CreatureTemplate const* cInfo = GetCreatureTemplate();
-    CreatureBaseStats const* stats = sObjectMgr->GetCreatureBaseStats(level, cInfo->unit_class);
-    return stats->GenerateArmor(cInfo);
-}
-
-float Creature::GetArmorMultiplierForTarget(WorldObject const* target) const
-{
-    if (!HasScalableLevels())
-        return 1.0f;
-
-    uint8 levelForTarget = GetLevelForTarget(target);
-
-    return GetBaseArmorForLevel(levelForTarget) / GetBaseArmorForLevel(getLevel());
-}
-
 void Creature::ClearLootList()
 {
     for (auto const& _guid : lootList)
