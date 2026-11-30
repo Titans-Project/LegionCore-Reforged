@@ -1,5 +1,16 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///   Copyright 2008-2012 TrinityCore    ///
+///   <http://www.trinitycore.org/>      ///
+///                                      ///
+////////////////////////////////////////////
+
 /*
- * Copyright (C) 2008-2012 TrinityCore <http://www.trinitycore.org/>
  * Copyright (C) 2006-2009 ScriptDev2 <https://scriptdev2.svn.sourceforge.net/>
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -276,7 +287,7 @@ uint32 spoilsentry[4] =
     NPC_MANTIS_SPOILS2,
 };
 
-#define GOSSIP1 "We are ready"
+#define GOSSIP1 41133 // We are ready!
 
 //71889
 class npc_ssop_spoils : public CreatureScript
@@ -1612,7 +1623,7 @@ public:
             if (instance->GetBossState(DATA_MALKOROK) == DONE && instance->GetBossState(DATA_SPOILS_OF_PANDARIA) == NOT_STARTED)
             {
                 pl->PrepareGossipMenu(go);
-                pl->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
+                pl->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
                 pl->SEND_GOSSIP_MENU(pl->GetGossipTextId(go), go->GetGUID());
             }
         }

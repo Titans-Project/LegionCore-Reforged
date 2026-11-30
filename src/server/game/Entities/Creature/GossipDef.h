@@ -151,6 +151,7 @@ public:
 
     void AddMenuItem(int32 menuItemId, GossipOptionNpc icon, std::string const& message, uint32 sender, uint32 action, std::string const& boxMessage, uint32 boxMoney, bool coded = false);
     void AddMenuItem(uint32 menuId, uint32 menuItemId, uint32 sender, uint32 action);
+    void AddBroadcastTextMenuItem(GossipOptionNpc optionNpc, uint32 broadcastTextId, uint32 sender, uint32 action, uint32 boxBroadcastTextId = 0, uint32 boxMoney = 0, bool coded = false);
 
     void SetMenuId(uint32 menu_id);
     uint32 GetMenuId() const;

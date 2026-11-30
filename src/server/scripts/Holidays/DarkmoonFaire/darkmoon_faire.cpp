@@ -98,7 +98,7 @@ class spell_gen_darkmoon_carousel_whee : public SpellScript
 #define SPELL_AGI       23736                               //agi
 #define SPELL_FORTUNE   23765                               //faire fortune
 
-#define GOSSIP_HELLO_SAYGE  "Yes"
+#define GOSSIP_HELLO_SAYGE 17582 // YES!
 #define GOSSIP_SENDACTION_SAYGE1    "Slay the Man"
 #define GOSSIP_SENDACTION_SAYGE2    "Turn him over to liege"
 #define GOSSIP_SENDACTION_SAYGE3    "Confiscate the corn"
@@ -115,7 +115,7 @@ class spell_gen_darkmoon_carousel_whee : public SpellScript
 #define GOSSIP_SENDACTION_SAYGE14   "Take credit, keep gold"
 #define GOSSIP_SENDACTION_SAYGE15   "Take credit, share the gold"
 #define GOSSIP_SENDACTION_SAYGE16   "Let the knight take credit"
-#define GOSSIP_SENDACTION_SAYGE17   "Thanks"
+#define GOSSIP_SENDACTION_SAYGE17 17082 // Thanks...
 
 class npc_sayge : public CreatureScript
 {
@@ -138,7 +138,7 @@ class npc_sayge : public CreatureScript
                 player->SEND_GOSSIP_MENU(7393, creature->GetGUID());
             else
             {
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_HELLO_SAYGE, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_HELLO_SAYGE, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
                 player->SEND_GOSSIP_MENU(7339, creature->GetGUID());
             }
 
@@ -181,7 +181,7 @@ class npc_sayge : public CreatureScript
                     player->SEND_GOSSIP_MENU(7363, creature->GetGUID());
                     break;
                 case GOSSIP_ACTION_INFO_DEF:
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE17,           GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 6);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE17,           GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 6);
                     player->SEND_GOSSIP_MENU(7364, creature->GetGUID());
                     break;
                 case GOSSIP_ACTION_INFO_DEF + 6:

@@ -14,7 +14,7 @@
 #include "ScriptedCreature.h"
 #include "violet_hold_legion.h"
 
-#define GOSSIP_I_WANT_IN    "I'm not fighting, so send me in now!"
+#define GOSSIP_I_WANT_IN 33204 // I'm not fighting, so send me in now!
 #define SPAWN_TIME          20000
 
 enum Sinclari
@@ -48,7 +48,7 @@ public:
                     player->SEND_GOSSIP_MENU(28225, creature->GetGUID());
                     break;
                 case IN_PROGRESS: // Allow to teleport inside if event is in progress
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_I_WANT_IN, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+3);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_I_WANT_IN, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+3);
                     player->SEND_GOSSIP_MENU(28225, creature->GetGUID());
                     break;
                 default:

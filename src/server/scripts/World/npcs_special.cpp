@@ -2216,7 +2216,7 @@ class npc_mount_vendor : public CreatureScript
             if (canBuy)
             {
                 if (creature->isVendor())
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::Vendor, GOSSIP_TEXT_BROWSE_GOODS, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_TRADE);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::Vendor, GOSSIP_TEXT_BROWSE_GOODS, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_TRADE);
                 player->SEND_GOSSIP_MENU(player->GetGossipTextId(creature), creature->GetGUID());
             }
             return true;
@@ -2236,8 +2236,8 @@ class npc_mount_vendor : public CreatureScript
 ## npc_rogue_trainer
 ######*/
 
-#define GOSSIP_HELLO_ROGUE1 "I wish to unlearn my talents"
-#define GOSSIP_HELLO_ROGUE2 "<Take the letter>"
+#define GOSSIP_HELLO_ROGUE1 62295 // I wish to unlearn my Talents.
+#define GOSSIP_HELLO_ROGUE2 78074 // Take the letter.
 #define GOSSIP_HELLO_ROGUE3 "Purchase a Dual Talent Specialization."
 #define GOSSIP_HELLO_ROGUE4 "I wish to unlearn my specialization"
 
@@ -2252,14 +2252,14 @@ class npc_rogue_trainer : public CreatureScript
                 player->PrepareQuestMenu(creature->GetGUID());
 
             if (creature->isTrainer())
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::Trainer, GOSSIP_TEXT_TRAIN, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_TRAIN);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::Trainer, GOSSIP_TEXT_TRAIN, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_TRAIN);
 
             if (creature->isCanTrainingAndResetTalentsOf(player))
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::Trainer, GOSSIP_HELLO_ROGUE1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_UNLEARN);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::Trainer, GOSSIP_HELLO_ROGUE1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_UNLEARN);
 
             if (player->getClass() == CLASS_ROGUE && player->getLevel() >= 24 && !player->HasItemCount(17126) && !player->GetQuestRewardStatus(6681))
             {
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_HELLO_ROGUE2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_HELLO_ROGUE2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
                 player->SEND_GOSSIP_MENU(5996, creature->GetGUID());
             } else
                 player->SEND_GOSSIP_MENU(player->GetGossipTextId(creature), creature->GetGUID());
@@ -3033,12 +3033,12 @@ struct npc_anatomical_dummy : ScriptedAI
 # npc_wormhole
 ######*/
 
-#define GOSSIP_ENGINEERING1   "Borean Tundra"
-#define GOSSIP_ENGINEERING2   "Howling Fjord"
-#define GOSSIP_ENGINEERING3   "Sholazar Basin"
-#define GOSSIP_ENGINEERING4   "Icecrown"
-#define GOSSIP_ENGINEERING5   "Storm Peaks"
-#define GOSSIP_ENGINEERING6   "Underground..."
+#define GOSSIP_ENGINEERING1 35939 // Borean Tundra
+#define GOSSIP_ENGINEERING2 35943 // Howling Fjord
+#define GOSSIP_ENGINEERING3 35940 // Sholazar Basin
+#define GOSSIP_ENGINEERING4 35941 // Icecrown
+#define GOSSIP_ENGINEERING5 35942 // Storm Peaks
+#define GOSSIP_ENGINEERING6 36022 // Underground...
 
 enum WormholeSpells
 {
@@ -3083,14 +3083,14 @@ class npc_wormhole : public CreatureScript
             {
                 if (player == creature->ToTempSummon()->GetSummoner())
                 {
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_ENGINEERING1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_ENGINEERING2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 2);
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_ENGINEERING3, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 3);
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_ENGINEERING4, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 4);
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_ENGINEERING5, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 5);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_ENGINEERING1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_ENGINEERING2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 2);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_ENGINEERING3, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 3);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_ENGINEERING4, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 4);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_ENGINEERING5, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 5);
 
                     if (creature->AI()->GetData(DATA_SHOW_UNDERGROUND))
-                        player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_ENGINEERING6, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 6);
+                        player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_ENGINEERING6, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 6);
 
                     player->PlayerTalkClass->SendGossipMenu(TEXT_WORMHOLE, creature->GetGUID());
                 }
@@ -3152,9 +3152,9 @@ enum ePetTrainer
     TEXT_CONFIRM                = 7722
 };
 
-#define GOSSIP_PET1             "How do I train my pet?"
-#define GOSSIP_PET2             "I wish to untrain my pet."
-#define GOSSIP_PET_CONFIRM      "Yes, please do."
+#define GOSSIP_PET1 29625 // How do I train my pet?
+#define GOSSIP_PET2 10621 // I wish to untrain my pet.
+#define GOSSIP_PET_CONFIRM 10627 // Yes, please do.
 
 class npc_pet_trainer : public CreatureScript
 {
@@ -3168,9 +3168,9 @@ class npc_pet_trainer : public CreatureScript
 
             if (player->getClass() == CLASS_HUNTER)
             {
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_PET1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_PET1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
                 if (player->GetPet() && player->GetPet()->getPetType() == HUNTER_PET)
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_PET2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 2);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_PET2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 2);
 
                 player->PlayerTalkClass->SendGossipMenu(TEXT_ISHUNTER, creature->GetGUID());
                 return true;
@@ -3189,7 +3189,7 @@ class npc_pet_trainer : public CreatureScript
                     break;
                 case GOSSIP_ACTION_INFO_DEF + 2:
                     {
-                        player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_PET_CONFIRM, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 3);
+                        player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_PET_CONFIRM, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 3);
                         player->PlayerTalkClass->SendGossipMenu(TEXT_CONFIRM, creature->GetGUID());
                     }
                     break;
@@ -3240,12 +3240,12 @@ enum eLockSmith
     SPELL_ESSENCE_INFUSED_MOONSTONE       = 40173,
 };
 
-#define GOSSIP_LOST_ARCATRAZ_KEY                "I've lost my key to the Arcatraz."
+#define GOSSIP_LOST_ARCATRAZ_KEY 30316 // I've lost my key to The Arcatraz.
 #define GOSSIP_LOST_SHADOWFORGE_KEY             "I've lost my key to the Blackrock Depths."
 #define GOSSIP_LOST_SKELETON_KEY                "I've lost my key to the Scholomance."
-#define GOSSIP_LOST_SHATTERED_HALLS_KEY         "I've lost my key to the Shattered Halls."
+#define GOSSIP_LOST_SHATTERED_HALLS_KEY 30317 // I've lost my key to The Shattered Halls.
 #define GOSSIP_LOST_THE_MASTERS_KEY             "I've lost my key to the Karazhan."
-#define GOSSIP_LOST_VIOLET_HOLD_KEY             "I've lost my key to the Violet Hold."
+#define GOSSIP_LOST_VIOLET_HOLD_KEY 35500 // I've lost my key to the Violet Hold.
 #define GOSSIP_LOST_ESSENCE_INFUSED_MOONSTONE   "I've lost my Essence-Infused Moonstone."
 #define GOSSIP_LOST_KEY_TO_THE_FOCUSING_IRIS    "I've lost my Key to the Focusing Iris."
 #define GOSSIP_LOST_HC_KEY_TO_THE_FOCUSING_IRIS "I've lost my Heroic Key to the Focusing Iris."
@@ -3259,7 +3259,7 @@ class npc_locksmith : public CreatureScript
         {
             // Arcatraz Key
             if (player->GetQuestRewardStatus(QUEST_HOW_TO_BRAKE_IN_TO_THE_ARCATRAZ) && !player->HasItemCount(ITEM_ARCATRAZ_KEY, 1, true))
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_LOST_ARCATRAZ_KEY, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_LOST_ARCATRAZ_KEY, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
 
             // Shadowforge Key
             if (player->GetQuestRewardStatus(QUEST_DARK_IRON_LEGACY) && !player->HasItemCount(ITEM_SHADOWFORGE_KEY, 1, true))
@@ -3273,7 +3273,7 @@ class npc_locksmith : public CreatureScript
             // Shatered Halls Key
             if ((player->GetQuestRewardStatus(QUEST_HOTTER_THAN_HELL_A) || player->GetQuestRewardStatus(QUEST_HOTTER_THAN_HELL_H)) &&
                 !player->HasItemCount(ITEM_SHATTERED_HALLS_KEY, 1, true))
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_LOST_SHATTERED_HALLS_KEY, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 4);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_LOST_SHATTERED_HALLS_KEY, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 4);
 
             // Master's Key
             if (player->GetQuestRewardStatus(QUEST_RETURN_TO_KHAGDAR) && !player->HasItemCount(ITEM_THE_MASTERS_KEY, 1, true))
@@ -3281,7 +3281,7 @@ class npc_locksmith : public CreatureScript
 
             // Violet Hold Key
             if (player->GetQuestRewardStatus(QUEST_CONTAINMENT) && !player->HasItemCount(ITEM_VIOLET_HOLD_KEY, 1, true))
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_LOST_VIOLET_HOLD_KEY, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 6);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_LOST_VIOLET_HOLD_KEY, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 6);
 
             // Essence-Infused Moonstone
             if (player->GetQuestRewardStatus(QUEST_ETERNAL_VIGILANCE) && !player->HasItemCount(ITEM_ESSENCE_INFUSED_MOONSTONE, 1, true))

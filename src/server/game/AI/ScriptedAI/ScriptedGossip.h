@@ -1,9 +1,16 @@
-/* Copyright (C) 2008-2012 TrinityCore <http://www.trinitycore.org/>
- *
- * Thanks to the original authors: ScriptDev2 <https://scriptdev2.svn.sourceforge.net/>
- *
- * This program is free software licensed under GPL version 2
- * Please see the included DOCS/LICENSE.TXT for more information */
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///   Copyright 2008-2012 TrinityCore    ///
+///   <http://www.trinitycore.org/>      ///
+///                                      ///
+////////////////////////////////////////////
+
+// Thanks to the original authors: ScriptDev2 <https://scriptdev2.svn.sourceforge.net/>
 
 #ifndef SC_GOSSIP_H
 #define SC_GOSSIP_H
@@ -12,9 +19,9 @@
 #include "GossipDef.h"
 #include "QuestDef.h"
 
-// Gossip Item Text
-#define GOSSIP_TEXT_BROWSE_GOODS        "I'd like to browse your goods."
-#define GOSSIP_TEXT_TRAIN               "Train me!"
+// Gossip Item Text (BroadcastText ids)
+#define GOSSIP_TEXT_BROWSE_GOODS        2823
+#define GOSSIP_TEXT_TRAIN               3266
 
 enum eTradeskill
 {
@@ -82,6 +89,9 @@ enum eTradeskill
 #define ADD_GOSSIP_ITEM(a, b, c, d)   PlayerTalkClass->GetGossipMenu().AddMenuItem(-1, a, b, c, d, "", 0)
 #define ADD_GOSSIP_ITEM_DB(h, i, c, d)   PlayerTalkClass->GetGossipMenu().AddMenuItem(h, i, c, d)
 #define ADD_GOSSIP_ITEM_EXTENDED(a, b, c, d, e, f, g)   PlayerTalkClass->GetGossipMenu().AddMenuItem(-1, a, b, c, d, e, f, g)
+// Same with BroadcastText ids instead of English text, translated to the client locale
+#define ADD_GOSSIP_ITEM_BT(a, b, c, d)   PlayerTalkClass->GetGossipMenu().AddBroadcastTextMenuItem(a, b, c, d)
+#define ADD_GOSSIP_ITEM_EXTENDED_BT(a, b, c, d, e, f, g)   PlayerTalkClass->GetGossipMenu().AddBroadcastTextMenuItem(a, b, c, d, e, f, g)
 
 // This function Sends the current menu to show to client, a - NPCTEXTID(uint32), b - npc guid(uint64)
 #define SEND_GOSSIP_MENU(a, b)      PlayerTalkClass->SendGossipMenu(a, b)

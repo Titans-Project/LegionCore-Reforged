@@ -1,7 +1,14 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+////////////////////////////////////////////
 
 #include "ScriptPCH.h"
 
-#define GOSSIP_A_WRINKIE_IN_TIME "Yes, Anachronos. I am ready to witness your vision of the future."
+#define GOSSIP_A_WRINKIE_IN_TIME 51305 // Yes, Anachronos. I am ready to witness your vision of the future.
 #define ACTION_A_WRINKIE_IN_TIME 1001
 #define GOSSIP_ON_A_WING_AND_A_PRAYER "Take the Timeless Eye."
 #define ACTION_ON_A_WING_AND_A_PRAYER 1002
@@ -117,7 +124,7 @@ public:
             player->PrepareQuestMenu(creature->GetGUID());
 
         if (player->GetQuestStatus(29134) == QUEST_STATUS_INCOMPLETE)
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_A_WRINKIE_IN_TIME, GOSSIP_SENDER_MAIN, ACTION_A_WRINKIE_IN_TIME);
+            player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_A_WRINKIE_IN_TIME, GOSSIP_SENDER_MAIN, ACTION_A_WRINKIE_IN_TIME);
         else if (player->GetQuestStatus(29193) == QUEST_STATUS_INCOMPLETE)
             player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_ON_A_WING_AND_A_PRAYER, GOSSIP_SENDER_MAIN, ACTION_ON_A_WING_AND_A_PRAYER);
         player->SEND_GOSSIP_MENU(player->GetGossipTextId(creature), creature->GetGUID());

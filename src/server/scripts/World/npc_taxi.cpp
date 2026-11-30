@@ -1,5 +1,16 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///   Copyright 2008-2012 TrinityCore    ///
+///   <http://www.trinitycore.org/>      ///
+///                                      ///
+////////////////////////////////////////////
+
 /*
- * Copyright (C) 2008-2012 TrinityCore <http://www.trinitycore.org/>
  * Copyright (C) 2006-2009 ScriptDev2 <https://scriptdev2.svn.sourceforge.net/>
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -28,10 +39,10 @@ EndScriptData
 #include "ScriptedCreature.h"
 #include "ScriptedGossip.h"
 
-#define GOSSIP_SUSURRUS         "I am ready."
-#define GOSSIP_NETHER_DRAKE     "I'm ready to fly! Take me up, dragon!"
+#define GOSSIP_SUSURRUS 35320 // I am ready.
+#define GOSSIP_NETHER_DRAKE 18637 // I'm ready to fly! Take me up, dragon!
 #define GOSSIP_BRAZEN           "I am ready to go to Durnholde Keep."
-#define GOSSIP_IRONWING         "I'd like to take a flight around Stormwind Harbor."
+#define GOSSIP_IRONWING 29489 // I'd like to take a flight around Stormwind Harbor.
 #define GOSSIP_DABIREE1         "Fly me to Murketh and Shaadraz Gateways"
 #define GOSSIP_DABIREE2         "Fly me to Shatter Point"
 #define GOSSIP_WINDBELLOW1      "Fly me to The Abyssal Shelf"
@@ -40,9 +51,9 @@ EndScriptData
 #define GOSSIP_BRACK2           "Fly me to The Abyssal Shelf"
 #define GOSSIP_BRACK3           "Fly me to Spinebreaker Post"
 #define GOSSIP_IRENA            "Fly me to Skettis please"
-#define GOSSIP_CLOUDBREAKER1    "Speaking of action, I've been ordered to undertake an air strike."
-#define GOSSIP_CLOUDBREAKER2    "I need to intercept the Dawnblade reinforcements."
-#define GOSSIP_DRAGONHAWK       "<Ride the dragonhawk to Sun's Reach>"
+#define GOSSIP_CLOUDBREAKER1 24059 // Speaking of action, I've been ordered to undertake an air strike.
+#define GOSSIP_CLOUDBREAKER2 24152 // I need to intercept the Dawnblade reinforcements.
+#define GOSSIP_DRAGONHAWK 24459 // <Ride the dragonhawk to Sun's Reach.>
 #define GOSSIP_VERONIA          "Fly me to Manaforge Coruu please"
 #define GOSSIP_DEESAK           "Fly me to Ogri'la please"
 #define GOSSIP_AFRASASTRASZ1    "I would like to take a flight to the ground, Lord Of Afrasastrasz."
@@ -51,14 +62,14 @@ EndScriptData
 #define GOSSIP_TARIOLSTRASZ2    "Can you spare a drake to travel to Lord Of Afrasastrasz, in the middle of the temple?"
 #define GOSSIP_TORASTRASZA1     "I would like to see Lord Of Afrasastrasz, in the middle of the temple."
 #define GOSSIP_TORASTRASZA2     "Yes, Please. I would like to return to the ground floor of the temple."
-#define GOSSIP_CAMILLE1         "I need to fly to the Windrunner Official business!"
+#define GOSSIP_CAMILLE1 22768 // I need to fly to the Windrunner.  Official business!
 #define GOSSIP_CAMILLE2         "<The riding bat for the special task is necessary to me.>"
 #define GOSSIP_CRIMSONWING      "<Ride the gryphons to Survey Alcaz Island>"
-#define GOSSIP_THRICESTAR1      "Do you think I could take a ride on one of those flying machines?"
+#define GOSSIP_THRICESTAR1 27819 // Do you think I could take a ride on one of those flying machines?
 #define GOSSIP_THRICESTAR2      "Kara, I need to be flown out the Dens of Dying to find Bixie."
-#define GOSSIP_WILLIAMKEILAR1   "Take me to Northpass Tower."
-#define GOSSIP_WILLIAMKEILAR2   "Take me to Eastwall Tower."
-#define GOSSIP_WILLIAMKEILAR3   "Take me to Crown Guard Tower."
+#define GOSSIP_WILLIAMKEILAR1 13562 // Take me to Northpass Tower.
+#define GOSSIP_WILLIAMKEILAR2 13563 // Take me to Eastwall Tower.
+#define GOSSIP_WILLIAMKEILAR3 13564 // Take me to Crown Guard Tower.
 
 class npc_taxi : public CreatureScript
 {
@@ -74,17 +85,17 @@ public:
         {
         case 17435: // Azuremyst Isle - Susurrus
             if (player->HasItemCount(23843, 1, true))
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_SUSURRUS, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_SUSURRUS, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
             break;
         case 20903: // Netherstorm - Protectorate Nether Drake
             if (player->GetQuestStatus(10438) == QUEST_STATUS_INCOMPLETE && player->HasItemCount(29778))
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_NETHER_DRAKE, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_NETHER_DRAKE, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
             break;
         case 18725: // Old Hillsbrad Foothills - Brazen
             player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_BRAZEN, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 2);
             break;
         case 29154: // Stormwind City - Thargold Ironwing
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_IRONWING, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 3);
+            player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_IRONWING, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 3);
             break;
         case 19409: // Hellfire Peninsula - Wing Commander Dabir'ee
             //Mission: The Murketh and Shaadraz Gateways
@@ -123,14 +134,14 @@ public:
             break;
         case 25059: // Isle of Quel'Danas - Ayren Cloudbreaker
             if (player->GetQuestStatus(11532) == QUEST_STATUS_INCOMPLETE || player->GetQuestStatus(11533) == QUEST_STATUS_INCOMPLETE)
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_CLOUDBREAKER1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 12);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_CLOUDBREAKER1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 12);
 
             if (player->GetQuestStatus(11542) == QUEST_STATUS_INCOMPLETE || player->GetQuestStatus(11543) == QUEST_STATUS_INCOMPLETE)
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_CLOUDBREAKER2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 13);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_CLOUDBREAKER2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 13);
             break;
         case 25236: // Isle of Quel'Danas - Unrestrained Dragonhawk
             if (player->GetQuestStatus(11542) == QUEST_STATUS_COMPLETE || player->GetQuestStatus(11543) == QUEST_STATUS_COMPLETE)
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_DRAGONHAWK, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 14);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_DRAGONHAWK, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 14);
             break;
         case 20162: // Netherstorm - Veronia
             //Behind Enemy Lines
@@ -161,7 +172,7 @@ public:
             break;
         case 23816: // Howling Fjord - Bat Handler Camille
             if (!player->GetQuestRewardStatus(11229))
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_CAMILLE1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 23);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_CAMILLE1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 23);
             if (player->GetQuestStatus(11170) == QUEST_STATUS_INCOMPLETE)
                 player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_CAMILLE2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 24);
             break;
@@ -171,15 +182,15 @@ public:
             break;
         case 26602:
             if (creature->isTaxi())
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::TaxiNode, GOSSIP_THRICESTAR1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 26);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::TaxiNode, GOSSIP_THRICESTAR1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 26);
 
             if (player->GetQuestStatus(11692) == QUEST_STATUS_COMPLETE)
                 player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_THRICESTAR2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 27);
             break;
         case 17209:
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_WILLIAMKEILAR1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 28);
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_WILLIAMKEILAR2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 29);
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_WILLIAMKEILAR3, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 30);
+            player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_WILLIAMKEILAR1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 28);
+            player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_WILLIAMKEILAR2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 29);
+            player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_WILLIAMKEILAR3, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 30);
             break;
         }
 

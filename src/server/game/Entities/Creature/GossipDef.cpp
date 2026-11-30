@@ -102,6 +102,28 @@ void GossipMenu::AddMenuItem(uint32 menuId, uint32 menuItemId, uint32 sender, ui
     }
 }
 
+// script options name the official text instead of an English literal, so every client locale gets its translation
+void GossipMenu::AddBroadcastTextMenuItem(GossipOptionNpc optionNpc, uint32 broadcastTextId, uint32 sender, uint32 action, uint32 boxBroadcastTextId /*= 0*/, uint32 boxMoney /*= 0*/, bool coded /*= false*/)
+{
+    BroadcastTextEntry const* optionText = sBroadcastTextStore.LookupEntry(broadcastTextId);
+    if (!optionText)
+    {
+        TC_LOG_ERROR("scripts", "GossipMenu::AddBroadcastTextMenuItem: BroadcastText %u does not exist, option not added.", broadcastTextId);
+        return;
+    }
+
+    std::string boxMessage;
+    if (boxBroadcastTextId)
+    {
+        if (BroadcastTextEntry const* boxText = sBroadcastTextStore.LookupEntry(boxBroadcastTextId))
+            boxMessage = DB2Manager::GetBroadcastTextValue(boxText, GetLocale());
+        else
+            TC_LOG_ERROR("scripts", "GossipMenu::AddBroadcastTextMenuItem: box BroadcastText %u does not exist.", boxBroadcastTextId);
+    }
+
+    AddMenuItem(-1, optionNpc, DB2Manager::GetBroadcastTextValue(optionText, GetLocale()), sender, action, boxMessage, boxMoney, coded);
+}
+
 void GossipMenu::SetMenuId(uint32 menu_id)
 {
     _menuId = menu_id;

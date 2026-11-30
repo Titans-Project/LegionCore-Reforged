@@ -1,6 +1,17 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///   Copyright 2008-2012 TrinityCore    ///
+///   <http://www.trinitycore.org/>      ///
+///                                      ///
+////////////////////////////////////////////
+
 /*
 * Copyright (C) 2012-2013 JadeCore <http://www.pandashan.com/>
-* Copyright (C) 2008-2012 TrinityCore <http://www.trinitycore.org/>
 * Copyright (C) 2006-2009 ScriptDev2 <https://scriptdev2.svn.sourceforge.net/>
 *
 * This program is free software; you can redistribute it and/or modify it
@@ -590,7 +601,7 @@ public:
             player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, "Legenday enchant [1000 gold coins]", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 4);
 
 
-        player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, "No thank you..", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 60);
+        player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 54688, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 60);
 
         player->SEND_GOSSIP_MENU(1, Creature->GetGUID());
         return true;

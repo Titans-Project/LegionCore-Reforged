@@ -1,3 +1,11 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+////////////////////////////////////////////
+
 #include "halls_of_origination.h"
 
 enum ScriptTexts
@@ -79,7 +87,7 @@ enum Actions
     ACTION_START_EVENT  = 5
 };
 
-#define GOSSIP_BRANN_START_EVENT "Let's go"
+#define GOSSIP_BRANN_START_EVENT 15894 // Let's go.
 
 class npc_air_warden : public CreatureScript
 {
@@ -458,7 +466,7 @@ class npc_halls_of_origination_brann_bronzebeard : public CreatureScript
             if (pCreature->isQuestGiver())
                 pPlayer->PrepareQuestMenu(pCreature->GetGUID());
 
-            pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_BRANN_START_EVENT, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+            pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_BRANN_START_EVENT, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
             pPlayer->SEND_GOSSIP_MENU(pPlayer->GetGossipTextId(pCreature), pCreature->GetGUID());
 
             return true;

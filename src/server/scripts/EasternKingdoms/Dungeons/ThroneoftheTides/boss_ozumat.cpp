@@ -1,8 +1,16 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+////////////////////////////////////////////
+
 #include "throne_of_the_tides.h"
 #include "Group.h"
 #include "LFGMgr.h"
 
-#define GOSSIP_READY "We are ready!"
+#define GOSSIP_READY 41133 // We are ready!
 
 enum ScriptTexts
 {
@@ -117,7 +125,7 @@ class npc_neptulon : public CreatureScript
                 if (instance->GetBossState(DATA_COMMANDER_ULTHOK) != DONE || instance->GetBossState(DATA_OZUMAT) == IN_PROGRESS || instance->GetBossState(DATA_OZUMAT) == DONE)
                     return false;
 
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_READY, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+1);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_READY, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+1);
                 player->SEND_GOSSIP_MENU(1, creature->GetGUID());
             }
             return true;
