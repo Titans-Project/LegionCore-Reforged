@@ -1478,8 +1478,6 @@ void World::LoadConfigSettings(bool reload)
     m_serverTimeTZ = sConfigMgr->GetStringDefault("ServerTimeTZ", "Europe/Paris");// == number of seconds elapsed since 00:00 hours, Jan 1, 1970 UTC
     m_gameTimeTZ = sConfigMgr->GetStringDefault("GameTimeTZ", "Europe/Paris"); // == number of seconds elapsed since 00:00 hours, Jan 1, 1970 UTC
 
-    m_int_configs[CONFIG_MAX_PRESTIGE_LEVEL]  = sConfigMgr->GetIntDefault("MaxPrestigeLevel", 14);
-
     m_int_configs[CONFIG_SIZE_CELL_FOR_PULL]  = sConfigMgr->GetIntDefault("SizeCellForPull", 8);
 
     m_bool_configs[CONFIG_ANTICHEAT_ENABLED] = sConfigMgr->GetBoolDefault("Anticheat.Enable", false);
@@ -1568,6 +1566,9 @@ void World::LoadConfigSettings(bool reload)
         }
         m_int_configs[CONFIG_WORLD_QUEST_ITEMLEVEL_CAP] = worldQuestCap;
     }
+
+    // prestige ranks 15 to 25 came with 7.2
+    m_int_configs[CONFIG_MAX_PRESTIGE_LEVEL] = m_int_configs[CONFIG_LEGION_ENABLED_PATCH] >= PATCH_7_2 ? 25 : 14;
 
     m_bool_configs[CONFIG_ITEMLEVEL_CATCHUP_ENABLE] = sConfigMgr->GetBoolDefault("Custom.ItemLevel.Catchup.Enable", false);
     m_int_configs[CONFIG_ITEMLEVEL_DUNGEON_TIER] = sConfigMgr->GetIntDefault("Custom.ItemLevel.DungeonTier", 0);

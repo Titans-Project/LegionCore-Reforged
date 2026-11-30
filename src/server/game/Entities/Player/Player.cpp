@@ -9390,7 +9390,7 @@ bool Player::RewardHonor(Unit* victim, uint32 groupsize, int32 honor, bool pvpto
 
 bool Player::IsMaxPrestige() const
 {
-    return GetPrestigeLevel() == sDB2Manager.GetMaxPrestige();
+    return GetPrestigeLevel() >= sWorld->getIntConfig(CONFIG_MAX_PRESTIGE_LEVEL);
 }
 
 void Player::_LoadCurrency(PreparedQueryResult result)
