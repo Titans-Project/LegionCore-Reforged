@@ -1,3 +1,11 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+////////////////////////////////////////////
+
 #include "end_time.h"
 
 enum ScriptTexts
@@ -340,22 +348,21 @@ class go_end_time_teleport : public GameObjectScript
 
         bool OnGossipHello(Player* pPlayer, GameObject* pGo)
         {
-            bool ru = pPlayer->GetSession()->GetSessionDbLocaleIndex() == LOCALE_ruRU;
 
             if (pPlayer->isInCombat())
                 return true;
 
             if (InstanceScript* pInstance = pGo->GetInstanceScript())
             {
-                pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, ru ? "Entryway of Time.":"Entryway of Time.", GOSSIP_SENDER_MAIN, START_TELEPORT);
+                pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 55986, GOSSIP_SENDER_MAIN, START_TELEPORT);
 
                 if (pPlayer->isGameMaster())
                 {
-                    pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, ru ? "Emerald Dragonshrine.":"Emerald Dragonshrine.", GOSSIP_SENDER_MAIN, TYRANDE_TELEPORT);
-                    pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, ru ? "Azure Dragonshrine.":"Azure Dragonshrine.", GOSSIP_SENDER_MAIN, JAINA_TELEPORT);
-                    pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, ru ? "Obsidian Dragonshrine.":"Obsidian Dragonshrine.", GOSSIP_SENDER_MAIN, BAINE_TELEPORT);
-                    pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, ru ? "Ruby Dragonshine.":"Ruby Dragonshrine.", GOSSIP_SENDER_MAIN, SYLVANAS_TELEPORT);
-                    pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, ru ? "Bronze Dragonshrine.":"Bronze Dragonshrine.", GOSSIP_SENDER_MAIN, MUROZOND_TELEPORT);
+                    pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 55988, GOSSIP_SENDER_MAIN, TYRANDE_TELEPORT);
+                    pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 55989, GOSSIP_SENDER_MAIN, JAINA_TELEPORT);
+                    pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 55990, GOSSIP_SENDER_MAIN, BAINE_TELEPORT);
+                    pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 55987, GOSSIP_SENDER_MAIN, SYLVANAS_TELEPORT);
+                    pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 55991, GOSSIP_SENDER_MAIN, MUROZOND_TELEPORT);
                 }
                 else
                 {
@@ -365,16 +372,16 @@ class go_end_time_teleport : public GameObjectScript
                     switch (echo1)
                     {
                         case DATA_ECHO_OF_JAINA:
-                            pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, ru ? "Azure Dragonshrine.":"Azure Dragonshrine.", GOSSIP_SENDER_MAIN, JAINA_TELEPORT);
+                            pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 55989, GOSSIP_SENDER_MAIN, JAINA_TELEPORT);
                             break;
                         case DATA_ECHO_OF_BAINE:
-                            pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, ru ? "Obsidian Dragonshrine.":"Obsidian Dragonshrine.", GOSSIP_SENDER_MAIN, BAINE_TELEPORT);
+                            pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 55990, GOSSIP_SENDER_MAIN, BAINE_TELEPORT);
                             break;
                         case DATA_ECHO_OF_TYRANDE:
-                            pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, ru ? "Emerald Dragonshrine.":"Emerald Dragonshrine.", GOSSIP_SENDER_MAIN, TYRANDE_TELEPORT);
+                            pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 55988, GOSSIP_SENDER_MAIN, TYRANDE_TELEPORT);
                             break;
                         case DATA_ECHO_OF_SYLVANAS:
-                            pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, ru ? "Ruby Dragonshine.":"Ruby Dragonshrine.", GOSSIP_SENDER_MAIN, SYLVANAS_TELEPORT);
+                            pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 55987, GOSSIP_SENDER_MAIN, SYLVANAS_TELEPORT);
                             break;
                     }
 
@@ -383,22 +390,22 @@ class go_end_time_teleport : public GameObjectScript
                         switch (echo2)
                         {
                             case DATA_ECHO_OF_JAINA:
-                                pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, ru ? "Azure Dragonshrine.":"Azure Dragonshrine.", GOSSIP_SENDER_MAIN, JAINA_TELEPORT);
+                                pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 55989, GOSSIP_SENDER_MAIN, JAINA_TELEPORT);
                                 break;
                             case DATA_ECHO_OF_BAINE:
-                                pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, ru ? "Obsidian Dragonshrine.":"Obsidian Dragonshrine.", GOSSIP_SENDER_MAIN, BAINE_TELEPORT);
+                                pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 55990, GOSSIP_SENDER_MAIN, BAINE_TELEPORT);
                                 break;
                             case DATA_ECHO_OF_TYRANDE:
-                                pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, ru ? "Emerald Dragonshrine.":"Emerald Dragonshrine.", GOSSIP_SENDER_MAIN, TYRANDE_TELEPORT);
+                                pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 55988, GOSSIP_SENDER_MAIN, TYRANDE_TELEPORT);
                                 break;
                             case DATA_ECHO_OF_SYLVANAS:
-                                pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, ru ? "Ruby Dragonshine.":"Ruby Dragonshrine.", GOSSIP_SENDER_MAIN, SYLVANAS_TELEPORT);
+                                pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 55987, GOSSIP_SENDER_MAIN, SYLVANAS_TELEPORT);
                                 break;
                         }
                     }
 
                     if (pInstance->GetData(DATA_SECOND_ENCOUNTER) == DONE)
-                        pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, ru ? "Bronze Dragonshrine.":"Bronze Dragonshrine.", GOSSIP_SENDER_MAIN, MUROZOND_TELEPORT);
+                        pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 55991, GOSSIP_SENDER_MAIN, MUROZOND_TELEPORT);
                 
                 }
             }

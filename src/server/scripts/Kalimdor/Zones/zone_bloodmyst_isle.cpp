@@ -103,12 +103,12 @@ public:
 
 #define C_SUNHAWK_TRIGGER 17974
 
-#define GOSSIP_HELLO_CSA 62566 // PH
-#define GOSSIP_SELECT_CSA1 62566 // PH
-#define GOSSIP_SELECT_CSA2 62566 // PH
-#define GOSSIP_SELECT_CSA3 62566 // PH
-#define GOSSIP_SELECT_CSA4 62566 // PH
-#define GOSSIP_SELECT_CSA5 62566 // PH
+#define GOSSIP_HELLO_CSA 14626 // I'm a prisoner, what does it look like? The draenei filth captured me as I exited the sun gate...
+#define GOSSIP_SELECT_CSA1 14628 // Ah yes, Sironas. I had nearly forgotten that Sironas was here...
+#define GOSSIP_SELECT_CSA2 14630 // Incredible. How did Sironas accomplish such a thing?
+#define GOSSIP_SELECT_CSA3 14632 // Sironas is an eredar... I mean, yes, obviously.
+#define GOSSIP_SELECT_CSA4 14634 // The Vector Coil is massive. I hope we have more than one abomination guarding the numerous weak points.
+#define GOSSIP_SELECT_CSA5 14636 // I did and you believed me. Thank you for the information, blood elf...
 
 class npc_captured_sunhawk_agent : public CreatureScript
 {

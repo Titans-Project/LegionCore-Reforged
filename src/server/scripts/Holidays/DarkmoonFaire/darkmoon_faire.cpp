@@ -98,24 +98,24 @@ class spell_gen_darkmoon_carousel_whee : public SpellScript
 #define SPELL_AGI       23736                               //agi
 #define SPELL_FORTUNE   23765                               //faire fortune
 
-#define GOSSIP_HELLO_SAYGE 17582 // YES!
-#define GOSSIP_SENDACTION_SAYGE1    "Slay the Man"
-#define GOSSIP_SENDACTION_SAYGE2    "Turn him over to liege"
-#define GOSSIP_SENDACTION_SAYGE3    "Confiscate the corn"
-#define GOSSIP_SENDACTION_SAYGE4    "Let him go and have the corn"
-#define GOSSIP_SENDACTION_SAYGE5    "Execute your friend painfully"
-#define GOSSIP_SENDACTION_SAYGE6    "Execute your friend painlessly"
-#define GOSSIP_SENDACTION_SAYGE7    "Let your friend go"
-#define GOSSIP_SENDACTION_SAYGE8    "Confront the diplomat"
-#define GOSSIP_SENDACTION_SAYGE9    "Show not so quiet defiance"
-#define GOSSIP_SENDACTION_SAYGE10   "Remain quiet"
-#define GOSSIP_SENDACTION_SAYGE11   "Speak against your brother openly"
-#define GOSSIP_SENDACTION_SAYGE12   "Help your brother in"
-#define GOSSIP_SENDACTION_SAYGE13   "Keep your brother out without letting him know"
-#define GOSSIP_SENDACTION_SAYGE14   "Take credit, keep gold"
-#define GOSSIP_SENDACTION_SAYGE15   "Take credit, share the gold"
-#define GOSSIP_SENDACTION_SAYGE16   "Let the knight take credit"
-#define GOSSIP_SENDACTION_SAYGE17 17082 // Thanks...
+#define GOSSIP_HELLO_SAYGE 10047 // I am ready to discover where my fortune lies!
+#define GOSSIP_SENDACTION_SAYGE1 10049 // I slay the man on the spot as my liege would expect me to do...
+#define GOSSIP_SENDACTION_SAYGE2 10050 // I turn over the man to my liege for punishment...
+#define GOSSIP_SENDACTION_SAYGE3 10051 // I confiscate the corn he has stolen...
+#define GOSSIP_SENDACTION_SAYGE4 10052 // I allow the man to take enough corn to feed his family...
+#define GOSSIP_SENDACTION_SAYGE5 10075 // I execute him as per my liege's instructions, and do it in such a manner that he suffers...
+#define GOSSIP_SENDACTION_SAYGE6 10076 // I execute him as per my liege's instructions, but doing so in as painless of a way as possible...
+#define GOSSIP_SENDACTION_SAYGE7 10077 // I risk my own life and free him so that he may prove his innocence...
+#define GOSSIP_SENDACTION_SAYGE8 10079 // I confront the ruler on his malicious behavior...
+#define GOSSIP_SENDACTION_SAYGE9 10080 // I not-so-quietly ignore the insult...
+#define GOSSIP_SENDACTION_SAYGE10 10081 // I quietly ignore the insult...
+#define GOSSIP_SENDACTION_SAYGE11 10083 // I would speak against my brother joining the order...
+#define GOSSIP_SENDACTION_SAYGE12 10084 // I would speak for my brother joining the order...
+#define GOSSIP_SENDACTION_SAYGE13 10085 // I would create some surreptitious means to keep my brother out of the order...
+#define GOSSIP_SENDACTION_SAYGE14 10087 // I would show my liege the beast's ear and claim the beast's death as my own, taking the reward...
+#define GOSSIP_SENDACTION_SAYGE15 10088 // I would show my liege the beast's ear and claim the beast's death as my own - after all, I did slay it...
+#define GOSSIP_SENDACTION_SAYGE16 10089 // I would remain silent about the kill and allow the knight to claim the reward...
+#define GOSSIP_SENDACTION_SAYGE17 10091 // I'd love to get one of those written fortunes you mentioned!  I've got the space in my inventory for it.
 
 class npc_sayge : public CreatureScript
 {
@@ -150,34 +150,34 @@ class npc_sayge : public CreatureScript
             switch (action)
             {
                 case GOSSIP_ACTION_INFO_DEF + 1:
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE1,            GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 2);
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE2,            GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 3);
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE3,            GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 4);
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE4,            GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 5);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE1,            GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 2);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE2,            GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 3);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE3,            GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 4);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE4,            GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 5);
                     player->SEND_GOSSIP_MENU(7340, creature->GetGUID());
                     break;
                 case GOSSIP_ACTION_INFO_DEF + 2:
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE5,            GOSSIP_SENDER_MAIN + 1, GOSSIP_ACTION_INFO_DEF);
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE6,            GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF);
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE7,            GOSSIP_SENDER_MAIN + 3, GOSSIP_ACTION_INFO_DEF);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE5,            GOSSIP_SENDER_MAIN + 1, GOSSIP_ACTION_INFO_DEF);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE6,            GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE7,            GOSSIP_SENDER_MAIN + 3, GOSSIP_ACTION_INFO_DEF);
                     player->SEND_GOSSIP_MENU(7341, creature->GetGUID());
                     break;
                 case GOSSIP_ACTION_INFO_DEF + 3:
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE8,            GOSSIP_SENDER_MAIN + 4, GOSSIP_ACTION_INFO_DEF);
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE9,            GOSSIP_SENDER_MAIN + 5, GOSSIP_ACTION_INFO_DEF);
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE10,           GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE8,            GOSSIP_SENDER_MAIN + 4, GOSSIP_ACTION_INFO_DEF);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE9,            GOSSIP_SENDER_MAIN + 5, GOSSIP_ACTION_INFO_DEF);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE10,           GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF);
                     player->SEND_GOSSIP_MENU(7361, creature->GetGUID());
                     break;
                 case GOSSIP_ACTION_INFO_DEF + 4:
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE11,           GOSSIP_SENDER_MAIN + 6, GOSSIP_ACTION_INFO_DEF);
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE12,           GOSSIP_SENDER_MAIN + 7, GOSSIP_ACTION_INFO_DEF);
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE13,           GOSSIP_SENDER_MAIN + 8, GOSSIP_ACTION_INFO_DEF);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE11,           GOSSIP_SENDER_MAIN + 6, GOSSIP_ACTION_INFO_DEF);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE12,           GOSSIP_SENDER_MAIN + 7, GOSSIP_ACTION_INFO_DEF);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE13,           GOSSIP_SENDER_MAIN + 8, GOSSIP_ACTION_INFO_DEF);
                     player->SEND_GOSSIP_MENU(7362, creature->GetGUID());
                     break;
                 case GOSSIP_ACTION_INFO_DEF + 5:
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE14,           GOSSIP_SENDER_MAIN + 5, GOSSIP_ACTION_INFO_DEF);
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE15,           GOSSIP_SENDER_MAIN + 4, GOSSIP_ACTION_INFO_DEF);
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE16,           GOSSIP_SENDER_MAIN + 3, GOSSIP_ACTION_INFO_DEF);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE14,           GOSSIP_SENDER_MAIN + 5, GOSSIP_ACTION_INFO_DEF);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE15,           GOSSIP_SENDER_MAIN + 4, GOSSIP_ACTION_INFO_DEF);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_SENDACTION_SAYGE16,           GOSSIP_SENDER_MAIN + 3, GOSSIP_ACTION_INFO_DEF);
                     player->SEND_GOSSIP_MENU(7363, creature->GetGUID());
                     break;
                 case GOSSIP_ACTION_INFO_DEF:

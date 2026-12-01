@@ -41,32 +41,32 @@ EndScriptData
 
 #define GOSSIP_SUSURRUS 35320 // I am ready.
 #define GOSSIP_NETHER_DRAKE 18637 // I'm ready to fly! Take me up, dragon!
-#define GOSSIP_BRAZEN           "I am ready to go to Durnholde Keep."
+#define GOSSIP_BRAZEN 16461 // I'm ready to go to Durnholde Keep.
 #define GOSSIP_IRONWING 29489 // I'd like to take a flight around Stormwind Harbor.
-#define GOSSIP_DABIREE1         "Fly me to Murketh and Shaadraz Gateways"
-#define GOSSIP_DABIREE2         "Fly me to Shatter Point"
-#define GOSSIP_WINDBELLOW1      "Fly me to The Abyssal Shelf"
-#define GOSSIP_WINDBELLOW2      "Fly me to Honor Point"
-#define GOSSIP_BRACK1           "Fly me to Murketh and Shaadraz Gateways"
-#define GOSSIP_BRACK2           "Fly me to The Abyssal Shelf"
-#define GOSSIP_BRACK3           "Fly me to Spinebreaker Post"
-#define GOSSIP_IRENA            "Fly me to Skettis please"
+#define GOSSIP_DABIREE1 18198 // I'm on a bombing mission for Forward Commander Kingston.  I need a gryphon destroyer!
+#define GOSSIP_DABIREE2 17935 // Send me to Shatter Point!
+#define GOSSIP_WINDBELLOW1 18200 // Send me to the Abyssal Shelf!
+#define GOSSIP_WINDBELLOW2 17936 // Send me to Honor Point!
+#define GOSSIP_BRACK1 16431 // I'm on a bombing mission for Forward Commander To'arch.  I need a wyvern destroyer!
+#define GOSSIP_BRACK2 16615 // Send me to the Abyssal Shelf!
+#define GOSSIP_BRACK3 17418 // Lend me a Windrider.  I'm going to Spinebreaker Post!
+#define GOSSIP_IRENA 21550 // Yes, I'd love a ride to Blackwind Landing.
 #define GOSSIP_CLOUDBREAKER1 24059 // Speaking of action, I've been ordered to undertake an air strike.
 #define GOSSIP_CLOUDBREAKER2 24152 // I need to intercept the Dawnblade reinforcements.
 #define GOSSIP_DRAGONHAWK 24459 // <Ride the dragonhawk to Sun's Reach.>
-#define GOSSIP_VERONIA          "Fly me to Manaforge Coruu please"
-#define GOSSIP_DEESAK           "Fly me to Ogri'la please"
-#define GOSSIP_AFRASASTRASZ1    "I would like to take a flight to the ground, Lord Of Afrasastrasz."
-#define GOSSIP_AFRASASTRASZ2    "My Lord, I must go to the upper floor of the temple."
-#define GOSSIP_TARIOLSTRASZ1    "My Lord, I must go to the upper floor of the temple."
-#define GOSSIP_TARIOLSTRASZ2    "Can you spare a drake to travel to Lord Of Afrasastrasz, in the middle of the temple?"
-#define GOSSIP_TORASTRASZA1     "I would like to see Lord Of Afrasastrasz, in the middle of the temple."
-#define GOSSIP_TORASTRASZA2     "Yes, Please. I would like to return to the ground floor of the temple."
+#define GOSSIP_VERONIA 17761 // I'm as ready as I'll ever be.
+#define GOSSIP_DEESAK 21553 // Absolutely!  Send me to the Skyguard Outpost.
+#define GOSSIP_AFRASASTRASZ1 27046 // Can I get a ride back to ground level, Lord Afrasastrasz?
+#define GOSSIP_AFRASASTRASZ2 27043 // My lord, I need to get to the top of the temple.
+#define GOSSIP_TARIOLSTRASZ1 26795 // Steward, please allow me to ride one of the drakes to the queen's chamber at the top of the temple.
+#define GOSSIP_TARIOLSTRASZ2 27048 // Can you spare a drake to take me to Lord Afrasastrasz in the middle of the temple?
+#define GOSSIP_TORASTRASZA1 27042 // I would like to go to Lord Afrasastrasz in the middle of the temple.
+#define GOSSIP_TORASTRASZA2 26100 // Yes, please, I would like to return to the ground level of the temple.
 #define GOSSIP_CAMILLE1 22768 // I need to fly to the Windrunner.  Official business!
-#define GOSSIP_CAMILLE2         "<The riding bat for the special task is necessary to me.>"
-#define GOSSIP_CRIMSONWING      "<Ride the gryphons to Survey Alcaz Island>"
+#define GOSSIP_CAMILLE2 22832 // I need a riding bat to intercept the Alliance reinforcements.
+#define GOSSIP_CRIMSONWING 22176 // Lady Jaina told me to speak to you about using a gryphon to survey Alcaz Island.
 #define GOSSIP_THRICESTAR1 27819 // Do you think I could take a ride on one of those flying machines?
-#define GOSSIP_THRICESTAR2      "Kara, I need to be flown out the Dens of Dying to find Bixie."
+#define GOSSIP_THRICESTAR2 27820 // Kara, I need to be flown out to the Dens of Dying to find Bixie.
 #define GOSSIP_WILLIAMKEILAR1 13562 // Take me to Northpass Tower.
 #define GOSSIP_WILLIAMKEILAR2 13563 // Take me to Eastwall Tower.
 #define GOSSIP_WILLIAMKEILAR3 13564 // Take me to Crown Guard Tower.
@@ -92,7 +92,7 @@ public:
                 player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_NETHER_DRAKE, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
             break;
         case 18725: // Old Hillsbrad Foothills - Brazen
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_BRAZEN, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 2);
+            player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_BRAZEN, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 2);
             break;
         case 29154: // Stormwind City - Thargold Ironwing
             player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_IRONWING, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 3);
@@ -100,37 +100,37 @@ public:
         case 19409: // Hellfire Peninsula - Wing Commander Dabir'ee
             //Mission: The Murketh and Shaadraz Gateways
             if (player->GetQuestStatus(10146) == QUEST_STATUS_INCOMPLETE)
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_DABIREE1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 4);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_DABIREE1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 4);
 
             //Shatter Point
             if (!player->GetQuestRewardStatus(10340))
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_DABIREE2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 5);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_DABIREE2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 5);
             break;
         case 20235: // Hellfire Peninsula - Gryphoneer Windbellow
             //Mission: The Abyssal Shelf || Return to the Abyssal Shelf
             if (player->GetQuestStatus(10163) == QUEST_STATUS_INCOMPLETE || player->GetQuestStatus(10346) == QUEST_STATUS_INCOMPLETE)
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_WINDBELLOW1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 6);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_WINDBELLOW1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 6);
 
             //Go to the Front
             if (player->GetQuestStatus(10382) != QUEST_STATUS_NONE && !player->GetQuestRewardStatus(10382))
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_WINDBELLOW2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 7);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_WINDBELLOW2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 7);
             break;
         case 19401: // Hellfire Peninsula - Wing Commander Brack
             //Mission: The Murketh and Shaadraz Gateways
             if (player->GetQuestStatus(10129) == QUEST_STATUS_INCOMPLETE)
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_BRACK1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 8);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_BRACK1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 8);
 
             //Mission: The Abyssal Shelf || Return to the Abyssal Shelf
             if (player->GetQuestStatus(10162) == QUEST_STATUS_INCOMPLETE || player->GetQuestStatus(10347) == QUEST_STATUS_INCOMPLETE)
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_BRACK2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 9);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_BRACK2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 9);
 
             //Spinebreaker Post
             if (player->GetQuestStatus(10242) == QUEST_STATUS_COMPLETE)
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_BRACK3, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 10);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_BRACK3, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 10);
             break;
         case 23413: // Blade's Edge Mountains - Skyguard Handler Irena
             if (player->GetReputationRank(1031) >= REP_HONORED)
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_IRENA, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 11);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_IRENA, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 11);
             break;
         case 25059: // Isle of Quel'Danas - Ayren Cloudbreaker
             if (player->GetQuestStatus(11532) == QUEST_STATUS_INCOMPLETE || player->GetQuestStatus(11533) == QUEST_STATUS_INCOMPLETE)
@@ -146,46 +146,46 @@ public:
         case 20162: // Netherstorm - Veronia
             //Behind Enemy Lines
             if (player->GetQuestStatus(10652) != QUEST_STATUS_REWARDED)
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_VERONIA, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 15);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_VERONIA, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 15);
             break;
         case 23415: // Terokkar Forest - Skyguard Handler Deesak
             if (player->GetReputationRank(1031) >= REP_HONORED)
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_DEESAK, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 16);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_DEESAK, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 16);
             break;
         case 27575: // Dragonblight - Lord Afrasastrasz
             // middle -> ground
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_AFRASASTRASZ1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 17);
+            player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_AFRASASTRASZ1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 17);
             // middle -> top
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_AFRASASTRASZ2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 18);
+            player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_AFRASASTRASZ2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 18);
             break;
         case 26443: // Dragonblight - Tariolstrasz //need to check if quests are required before gossip available (12123, 12124)
             // ground -> top
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_TARIOLSTRASZ1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 19);
+            player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_TARIOLSTRASZ1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 19);
             // ground -> middle
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_TARIOLSTRASZ2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 20);
+            player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_TARIOLSTRASZ2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 20);
             break;
         case 26949: // Dragonblight - Torastrasza
             // top -> middle
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_TORASTRASZA1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 21);
+            player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_TORASTRASZA1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 21);
             // top -> ground
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_TORASTRASZA2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 22);
+            player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_TORASTRASZA2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 22);
             break;
         case 23816: // Howling Fjord - Bat Handler Camille
             if (!player->GetQuestRewardStatus(11229))
                 player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_CAMILLE1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 23);
             if (player->GetQuestStatus(11170) == QUEST_STATUS_INCOMPLETE)
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_CAMILLE2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 24);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_CAMILLE2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 24);
             break;
         case 23704: // Dustwallow Marsh - Cassa Crimsonwing
             if (player->GetQuestStatus(11142) == QUEST_STATUS_INCOMPLETE)
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_CRIMSONWING, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 25);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_CRIMSONWING, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 25);
             break;
         case 26602:
             if (creature->isTaxi())
                 player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::TaxiNode, GOSSIP_THRICESTAR1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 26);
 
             if (player->GetQuestStatus(11692) == QUEST_STATUS_COMPLETE)
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_THRICESTAR2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 27);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_THRICESTAR2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 27);
             break;
         case 17209:
             player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_WILLIAMKEILAR1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 28);
