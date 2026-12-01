@@ -1,3 +1,11 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+////////////////////////////////////////////
+
 #include "tomb_of_sargeras.h"
 
 
@@ -430,10 +438,17 @@ public:
             Position playerPosition(x, y, z);
             uint32 graveyardId = 5889;
 
-            std::vector<uint32> availableGravs{ 6014, 6017, 6019, 5889 };
+            // the zone-in (5889) only, until a boss opens the way to the next ones (WorldSafeLocs names): the second wing's entrance
+            // (6014) and the Terrace of the Moon (6019) lie past Goroth, Kil'jaeden's ship (6017) past the Fallen Avatar. Always
+            // offered, the closest of them brought a raid wiped on Goroth back past him
+            std::vector<uint32> availableGravs{ 5889 };
 
             if (GetBossState(DATA_GOROTH) == DONE)
+            {
+                availableGravs.push_back(6014);
                 availableGravs.push_back(6015);
+                availableGravs.push_back(6019);
+            }
 
             if (CheckRequiredBosses(DATA_MAIDEN_OF_VIGILANCE, 0))
                 availableGravs.push_back(6016);
@@ -442,7 +457,10 @@ public:
             if (GetBossState(DATA_MAIDEN_OF_VIGILANCE) == DONE)
                 availableGravs.push_back(6020);
             if (GetBossState(DATA_FALLEN_AVATAR) == DONE)
+            {
                 availableGravs.push_back(6210);
+                availableGravs.push_back(6017);
+            }
 
             if (GetBossState(DATA_KILJAEDEN) == DONE)
                 availableGravs.push_back(6117);
@@ -454,7 +472,10 @@ public:
                 if (!temp)
                     continue;
                 if (!saved)
+                {
                     graveyardId = gravYard;
+                    continue;
+                }
 
                 Position pos1(temp->Loc.X, temp->Loc.Y, temp->Loc.Z, temp->Loc.O);
                 Position pos2(saved->Loc.X, saved->Loc.Y, saved->Loc.Z, saved->Loc.O);
@@ -462,18 +483,8 @@ public:
                     graveyardId = gravYard;
             }
 
-            if (GetBossState(DATA_GOROTH) != DONE)
-            {
-                WorldSafeLocsEntry const* temp = sWorldSafeLocsStore.LookupEntry(6015);
-                WorldSafeLocsEntry const* saved = sWorldSafeLocsStore.LookupEntry(graveyardId);
-                if (temp)
-                {
-                    Position pos1(temp->Loc.X, temp->Loc.Y, temp->Loc.Z, temp->Loc.O);
-                    Position pos2(saved->Loc.X, saved->Loc.Y, saved->Loc.Z, saved->Loc.O);
-                    if (playerPosition.GetExactDist(&pos1) < playerPosition.GetExactDist(&pos2))
-                        graveyardId = 6015;
-                }
-            }
+            // Goroth's graveyard (6015) is only offered once he is dead, above: a second check here took it while he was still
+            // alive, and a raid wiped on him came back at his feet instead of the entrance
 
             if (WorldSafeLocsEntry const* gy = sWorldSafeLocsStore.LookupEntry(graveyardId))
             {
