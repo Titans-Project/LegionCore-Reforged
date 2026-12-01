@@ -7559,7 +7559,16 @@ void Player::RepopAtGraveyard(bool outInstance /*= false*/)
                 ClosestGrave = outdoorPvP->GetClosestGraveyard(this);
         }
         else
-            ClosestGrave = sObjectMgr->GetClosestGraveYard(GetPositionX(), GetPositionY(), GetPositionZ(), GetMapId(), GetTeam());
+        {
+            // out of a dungeon (a boss fight going on, a logout while dead): the graveyard is the one at its way out. Looked for
+            // from inside, it was any graveyard linked to the dungeon's zone, Dalaran among them, far from the corpse
+            if (GetMap()->IsDungeon())
+                if (AreaTriggerStruct const* wayOut = sAreaTriggerDataStore->GetGoBackTrigger(GetMapId()))
+                    ClosestGrave = sObjectMgr->GetClosestGraveYard(wayOut->target_X, wayOut->target_Y, wayOut->target_Z, wayOut->target_mapId, GetTeam());
+
+            if (!ClosestGrave)
+                ClosestGrave = sObjectMgr->GetClosestGraveYard(GetPositionX(), GetPositionY(), GetPositionZ(), GetMapId(), GetTeam());
+        }
     }
 
     // stop countdown until repop

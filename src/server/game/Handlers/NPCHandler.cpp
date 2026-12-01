@@ -450,9 +450,11 @@ void WorldSession::SendSpiritResurrect()
     player->ResurrectPlayer(0.5f, true);
     player->DurabilityLossAll(0.25f, true, false);
 
+    // only a corpse on the ghost's own map has a graveyard to send him to: from a dungeon, the one found for it was any
+    // graveyard of the Broken Isles, and a ghost raised at Dalaran woke up somewhere in Azsuna
     WorldSafeLocsEntry const* corpseGrave = nullptr;
     Corpse* corpse = player->GetCorpse();
-    if (corpse)
+    if (corpse && corpse->GetMapId() == player->GetMapId())
         corpseGrave = sObjectMgr->GetClosestGraveYard(
         corpse->GetPositionX(), corpse->GetPositionY(), corpse->GetPositionZ(), corpse->GetMapId(), player->GetTeam());
 
