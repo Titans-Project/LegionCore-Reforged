@@ -805,7 +805,6 @@ void WorldSession::LogoutPlayer(bool Save)
         ResetSocket(CONNECTION_TYPE_INSTANCE);
     }
 
-    // SetMap(NULL);
     m_playerLogout = false;
     m_playerSave = false;
     m_playerRecentlyLogout = true;
@@ -814,6 +813,13 @@ void WorldSession::LogoutPlayer(bool Save)
     uint32 _ms = GetMSTimeDiffToNow(_s);
     if (_ms > 200)
         sLog->outDiff("WorldSession::LogoutPlayer wait - %ums", _ms);
+
+    // Back on the character screen, the session is the world thread's again: kept on the map it left, it was only updated
+    // with that map's thread, once per pass of a busy map (about a second), and each step of a character creation, deletion
+    // or login waited for it. Last thing done here, once the logout is over: the world thread may take the session from now
+    // on, and WorldSession::Update lets only one thread in at a time. With a player still there the map keeps it
+    if (!_player)
+        SetMap(nullptr);
 }
 
 /// Kick a player out of the World
