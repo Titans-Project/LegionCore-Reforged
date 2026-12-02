@@ -14690,6 +14690,34 @@ bool Unit::NeedDismount()
     return true;
 }
 
+// Flight Master's License, Cold Weather Flying and Wisdom of the Four Winds are dummy spells: the client data asks
+// nothing to fly on these continents, the server has to
+static uint32 GetFlyingLicenseForMap(int32 mapId)
+{
+    switch (mapId)
+    {
+        case 0:
+        case 1:
+        case 646:
+            return 90267;
+        case 571:
+            return 54197;
+        case 870:
+            return 115913;
+        default:
+            return 0;
+    }
+}
+
+static bool LacksFlyingLicense(Unit const* unit, MountCapabilityEntry const* mountCapability)
+{
+    if (!(mountCapability->Flags & MOUNT_CAPABILITY_FLAG_FLYING) || !unit->IsPlayer())
+        return false;
+
+    uint32 license = GetFlyingLicenseForMap(mountCapability->ReqMapID);
+    return license && !const_cast<Unit*>(unit)->HasSpell(license);
+}
+
 void Unit::UpdateMount()
 {
     MountCapabilityEntry const* newMount = nullptr;
@@ -14792,6 +14820,9 @@ void Unit::UpdateMount()
                 continue;
 
             if (mountCapability->ReqSpellKnownID && (!IsPlayer() || !ToPlayer()->HasSpell(mountCapability->ReqSpellKnownID)))
+                continue;
+
+            if (LacksFlyingLicense(this, mountCapability))
                 continue;
 
             newMount = mountCapability;
@@ -14911,6 +14942,9 @@ MountCapabilityEntry const* Unit::GetMountCapability(uint32 mountType) const
             continue;
 
         if (mountCapability->ReqSpellKnownID && !const_cast<Unit*>(this)->HasSpell(mountCapability->ReqSpellKnownID))
+            continue;
+
+        if (LacksFlyingLicense(this, mountCapability))
             continue;
 
         return mountCapability;
