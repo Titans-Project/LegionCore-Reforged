@@ -887,6 +887,17 @@ class TC_GAME_API ObjectMgr
             return _scenarioDataList.find(mapId) != _scenarioDataList.end();
         }
 
+        bool IsScenarioOnMap(uint32 mapId, uint32 scenarioId) const
+        {
+            auto const itr = _scenarioDataList.find(mapId);
+            if (itr == _scenarioDataList.end())
+                return false;
+            for (ScenarioData const* data : itr->second)
+                if (data->ScenarioID == scenarioId)
+                    return true;
+            return false;
+        }
+
         ScenarioData const* GetScenarioOnMap(uint32 mapId, uint32 difficultyID = 0, uint32 factionID = 0, uint32 pl_class = 0, uint32 dungeonID = 0) const;
         
         std::vector<ScenarioSpellData> const* GetScenarioSpells(int32 ScenarioId) const

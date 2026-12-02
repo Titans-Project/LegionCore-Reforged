@@ -64,9 +64,56 @@ Scenario::Scenario(Map* map, lfg::LFGDungeonData const* _dungeonData, Player* pl
         player->SetScenarioId(0);
     }
 
+    // back after a logout or a restart, the scenario the quest had chosen is no longer on the player: the one of this map he
+    // has a saved step in is his, before the one of his class (several classes share a map, the Violet Hold among them)
+    if (!find && map->IsScenario())
+    {
+        CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_CHARACTER_SCENARIO_STEP_SCENARIOS);
+        stmt->setUInt64(0, player->GetGUIDLow());
+        if (PreparedQueryResult result = CharacterDatabase.Query(stmt))
+        {
+            do
+            {
+                uint32 const saved = (*result)[0].GetUInt32();
+                if (sObjectMgr->IsScenarioOnMap(dungeonData->map, saved))
+                {
+                    scenarioId = saved;
+                    find = true;
+                    break;
+                }
+            }
+            while (result->NextRow());
+        }
+    }
+
     if (!find)
         if (ScenarioData const* scenarioData = sObjectMgr->GetScenarioOnMap(dungeonData->map, map->GetDifficultyID(), player->GetTeam(), player->getClass(), dungeonData->id))
             scenarioId = scenarioData->ScenarioID;
+
+    // one scenario per map for a player: the saved steps of the others he left on it are forgotten, or the next return would
+    // have to choose between them
+    if (map->IsScenario())
+    {
+        CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_CHARACTER_SCENARIO_STEP_SCENARIOS);
+        stmt->setUInt64(0, player->GetGUIDLow());
+        if (PreparedQueryResult result = CharacterDatabase.Query(stmt))
+        {
+            do
+            {
+                uint32 const saved = (*result)[0].GetUInt32();
+                if (saved == scenarioId || !sObjectMgr->IsScenarioOnMap(dungeonData->map, saved))
+                    continue;
+                for (CharacterDatabaseStatements index : { CHAR_DEL_CHARACTER_SCENARIO_STEP, CHAR_DEL_CHARACTER_SCENARIO_SPAWNS })
+                {
+                    CharacterDatabasePreparedStatement* del = CharacterDatabase.GetPreparedStatement(index);
+                    del->setUInt64(0, player->GetGUIDLow());
+                    del->setUInt32(1, saved);
+                    CharacterDatabase.Execute(del);
+                }
+            }
+            while (result->NextRow());
+        }
+    }
 
     _scenarioEntry = sScenarioStore.LookupEntry(scenarioId);
     if (!_scenarioEntry)
@@ -433,7 +480,15 @@ void Scenario::RestoreSavedStep(Player* player)
     stmt->setUInt32(1, scenarioId);
     PreparedQueryResult result = CharacterDatabase.Query(stmt);
     if (!result)
+    {
+        // the first step is saved on entry, not only once it is done: a logout in it brings the player back to this scenario
+        CharacterDatabasePreparedStatement* save = CharacterDatabase.GetPreparedStatement(CHAR_REP_CHARACTER_SCENARIO_STEP);
+        save->setUInt64(0, player->GetGUIDLow());
+        save->setUInt32(1, scenarioId);
+        save->setUInt8(2, currentStep);
+        CharacterDatabase.Execute(save);
         return;
+    }
 
     uint8 const step = (*result)[0].GetUInt8();
     if (step <= currentStep || step >= GetStepCount(false))
