@@ -6506,12 +6506,11 @@ TrainerSpellState Player::GetTrainerSpellState(TrainerSpell const* trainer_spell
         if (!IsSpellFitByClassAndRace(trainer_spell->learnedSpell[i]))
             return TRAINER_SPELL_RED;
 
-        if (uint32 prevSpell = sSpellMgr->GetPrevSpellInChain(trainer_spell->learnedSpell[i]))
-        {
-            // check prev.rank requirement
-            if (prevSpell && !const_cast<Player*>(this)->HasSpell(prevSpell))
-                return TRAINER_SPELL_RED;
-        }
+        // a skill requirement already gates the rank: Legion First Aid only needs First Aid (1), not the Draenor rank
+        if (!trainer_spell->reqSkill)
+            if (uint32 prevSpell = sSpellMgr->GetPrevSpellInChain(trainer_spell->learnedSpell[i]))
+                if (!const_cast<Player*>(this)->HasSpell(prevSpell))
+                    return TRAINER_SPELL_RED;
 
         for (auto const& requirePair : sSpellMgr->GetSpellsRequiredForSpellBounds(trainer_spell->learnedSpell[i]))
             if (!const_cast<Player*>(this)->HasSpell(requirePair.second)) // check additional spell requirement

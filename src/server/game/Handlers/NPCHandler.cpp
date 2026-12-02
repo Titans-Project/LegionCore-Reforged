@@ -181,10 +181,14 @@ void WorldSession::SendTrainerList(ObjectGuid const& guid, std::string const& st
             if (maxReq >= MAX_TRAINERSPELL_ABILITY_REQS)
                 break;
 
-            if (uint32 prevSpellId = sSpellMgr->GetPrevSpellInChain(i))
+            // same rule as Player::GetTrainerSpellState: no previous rank asked when a skill rank is
+            if (!tSpell->reqSkill)
             {
-                spell.ReqAbility[maxReq++] = prevSpellId;
-                continue;
+                if (uint32 prevSpellId = sSpellMgr->GetPrevSpellInChain(i))
+                {
+                    spell.ReqAbility[maxReq++] = prevSpellId;
+                    continue;
+                }
             }
 
             for (auto const& requirePair : sSpellMgr->GetSpellsRequiredForSpellBounds(i))
