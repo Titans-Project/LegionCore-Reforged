@@ -6181,6 +6181,10 @@ void ObjectMgr::LoadScenarioPOI()
         if(criteriaTreeId <= criteriaTreeIdMax && !POIs[criteriaTreeId].empty())
             POI.points = POIs[criteriaTreeId][BlobID];
 
+        // a POI without points is drawn by the client at a corner of the map: the objective then points nowhere
+        if (POI.points.empty())
+            continue;
+
         _scenarioPOIStore[criteriaTreeId].push_back(POI);
 
         ++count;
