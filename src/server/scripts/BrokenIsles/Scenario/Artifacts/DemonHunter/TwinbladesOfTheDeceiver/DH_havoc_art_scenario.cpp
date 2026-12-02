@@ -41,7 +41,6 @@ enum TaldathByAnyMeans
     SAY_TALDATH_SURAMAR             = 4,
     SAY_TALDATH_DEATH               = 5,
 
-    SPELL_GRIP_OF_AGONY             = 191030,
     SPELL_SHADOW_NOVA               = 191028,
     SPELL_TELEPORT_VISUAL           = 216540,
     SPELL_FELSTOMP                  = 202583,
@@ -53,7 +52,6 @@ enum TaldathByAnyMeans
     EVENT_LEAVE_CELL,
     EVENT_SHADOW_NOVA,
     EVENT_TELEPORT,
-    EVENT_RELEASE_GRIP,
     EVENT_FIGHT,
     EVENT_FELSTOMP,
     EVENT_FEL_SLAGBLAST,
@@ -115,9 +113,9 @@ struct npc_taldath_by_any_means : public ScriptedAI
         sequence = true;
         me->SetReactState(REACT_PASSIVE);
         me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_STUNNED);
-        DoCast(me, SPELL_GRIP_OF_AGONY, true);
         Talk(SAY_TALDATH_VAREDIS);
-        // the grip shows a moment before the Shadow Nova throws the hunter down
+        // no Grip of Agony (191030): on this client its choking pose outlives it, until the hunter moves. The Shadow Nova
+        // alone throws him down to the ground floor
         events.ScheduleEvent(EVENT_SHADOW_NOVA, 1500);
     }
 
@@ -129,20 +127,28 @@ struct npc_taldath_by_any_means : public ScriptedAI
         ScriptedAI::EnterEvadeMode();
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/) override
+    void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType /*dmgType*/) override
     {
-        uint64 const left = me->GetHealth() > damage ? me->GetHealth() - damage : 0;
+        // the blow is still on the scale of the one who strikes: DealDamage brings it to his real health afterwards
+        float const scale = attacker ? me->GetHealthMultiplierForTarget(attacker) : 1.0f;
+        uint64 const realDamage = scale > 0.0f ? uint64(damage / scale) : damage;
+        uint64 const health = me->GetHealth();
+        uint64 const left = health > realDamage ? health - realDamage : 0;
         float const pct = float(left) * 100.0f / float(me->GetMaxHealth());
 
-        // he is released at a quarter of his health: 80% and 20% of that quarter
-        if (!interrogated && pct <= 21.0f)
-        {
-            interrogated = true;
-            ForEachHunter(100.0f, [](Player* player) { player->CastSpell(player, SPELL_CONV_WHERE_IS_VAREDIS, true); });
-            events.ScheduleEvent(EVENT_SAY_MY_LORD, 5900);
-        }
         if (interrogationOver && !finishHim && pct <= 5.0f)
             FinishHim();
+    }
+
+    // the hunter asks where Varedis is as soon as the fight starts: he falls fast, and the lines take 26 seconds
+    void StartInterrogation()
+    {
+        if (interrogated)
+            return;
+
+        interrogated = true;
+        ForEachHunter(100.0f, [](Player* player) { player->CastSpell(player, SPELL_CONV_WHERE_IS_VAREDIS, true); });
+        events.ScheduleEvent(EVENT_SAY_MY_LORD, 5900);
     }
 
     void FinishHim()
@@ -151,13 +157,22 @@ struct npc_taldath_by_any_means : public ScriptedAI
         ForEachHunter(100.0f, [](Player* player) { player->CastSpell(player, SPELL_CONV_FINISH_HIM, true); });
     }
 
-    // back in his cell after the hunter died, left or turned gamemaster: whole again, out of reach, ready to start over
+    // back in his cell after the hunter died, left or turned gamemaster: out of reach, ready to start over. Once released he
+    // stays as weak as the captivity left him, as when he first came out
     void JustReachedHome() override
     {
         events.Reset();
         sequence = interrogated = interrogationOver = finishHim = started = false;
-        me->setRegeneratingHealth(true);
-        me->SetFullHealth();
+        if (released)
+        {
+            me->setRegeneratingHealth(false);
+            me->SetHealth(me->CountPctFromMaxHealth(26));
+        }
+        else
+        {
+            me->setRegeneratingHealth(true);
+            me->SetFullHealth();
+        }
         me->SetReactState(REACT_AGGRESSIVE);
         me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
     }
@@ -197,6 +212,7 @@ struct npc_taldath_by_any_means : public ScriptedAI
                     break;
                 case EVENT_SHADOW_NOVA:
                     DoCast(me, SPELL_SHADOW_NOVA, true);
+                    // the Nova throws the hunter down (191144) and his landing ends the grip (191150): free below
                     // he ends his line about Varedis (9.2 s in French, the longest voice) before he teleports
                     events.ScheduleEvent(EVENT_TELEPORT, 8200);
                     break;
@@ -204,27 +220,36 @@ struct npc_taldath_by_any_means : public ScriptedAI
                     me->GetMotionMaster()->Clear();
                     me->NearTeleportTo(TaldathBeforeHunter);
                     DoCast(me, SPELL_TELEPORT_VISUAL, true);
-                    events.ScheduleEvent(EVENT_RELEASE_GRIP, 500);
-                    break;
-                case EVENT_RELEASE_GRIP:
-                    ForEachHunter(100.0f, [](Player* player) { player->RemoveAurasDueToSpell(SPELL_GRIP_OF_AGONY); });
-                    events.ScheduleEvent(EVENT_FIGHT, 500);
+                    events.ScheduleEvent(EVENT_FIGHT, 1000);
                     break;
                 case EVENT_FIGHT:
                     sequence = false;
                     me->SetReactState(REACT_AGGRESSIVE);
                     if (Player* hunter = me->FindNearestPlayer(100.0f))
                         AttackStart(hunter);
-                    events.ScheduleEvent(EVENT_FELSTOMP, urand(5000, 7000));
-                    events.ScheduleEvent(EVENT_FEL_SLAGBLAST, urand(9000, 11000));
+                    // a caster: he fights with his spells only, one after the other
+                    events.ScheduleEvent(EVENT_FELSTOMP, 2000);
+                    events.ScheduleEvent(EVENT_FEL_SLAGBLAST, 4000);
+                    StartInterrogation();
                     break;
                 case EVENT_FELSTOMP:
-                    DoCastVictim(SPELL_FELSTOMP);
-                    events.ScheduleEvent(EVENT_FELSTOMP, urand(12000, 15000));
-                    break;
                 case EVENT_FEL_SLAGBLAST:
-                    DoCastVictim(SPELL_FEL_SLAGBLAST);
-                    events.ScheduleEvent(EVENT_FEL_SLAGBLAST, urand(15000, 18000));
+                    // one spell at a time: the other waits for the cast in progress to end
+                    if (me->HasUnitState(UNIT_STATE_CASTING))
+                    {
+                        events.ScheduleEvent(eventId, 500);
+                        break;
+                    }
+                    if (eventId == EVENT_FELSTOMP)
+                    {
+                        DoCastVictim(SPELL_FELSTOMP);
+                        events.ScheduleEvent(EVENT_FELSTOMP, urand(7000, 9000));
+                    }
+                    else
+                    {
+                        DoCastVictim(SPELL_FEL_SLAGBLAST);
+                        events.ScheduleEvent(EVENT_FEL_SLAGBLAST, urand(4000, 5000));
+                    }
                     break;
                 case EVENT_SAY_MY_LORD:
                     Talk(SAY_TALDATH_MY_LORD);
@@ -244,8 +269,9 @@ struct npc_taldath_by_any_means : public ScriptedAI
             }
         }
 
-        if (!sequence && UpdateVictim())
-            DoMeleeAttackIfReady();
+        // no melee blow: he follows his target and casts
+        if (!sequence)
+            UpdateVictim();
     }
 };
 
