@@ -19868,10 +19868,26 @@ void Player::RewardQuest(Quest const* quest, uint32 reward, Object* questGiver, 
     SetCanDelayTeleport(false);
 }
 
+// A hidden server-side quest (tracking flag) handed in by a spell: no log, no reward, but what waits for it must hear of it,
+// as for a quest handed in (the third objective of A Choice of Allies is "quest 48603 completed")
 void Player::SetRewardedQuest(uint32 quest_id)
 {
-    m_RewardedQuests.insert(quest_id);
+    bool const isNew = m_RewardedQuests.insert(quest_id).second;
     m_RewardedQuestsSave[quest_id] = QUEST_DEFAULT_SAVE_TYPE;
+    if (!isNew)
+        return;
+
+    SetQuestCompletedBit(sDB2Manager.GetQuestUniqueBitFlag(quest_id), true);
+
+    if (Quest const* quest = sQuestDataStore->GetQuestTemplate(quest_id))
+        UpdateAchievementCriteria(CRITERIA_TYPE_COMPLETE_QUEST, quest_id, quest->QuestInfoID);
+
+    AddDelayedEvent(100, [this, quest_id]() -> void
+    {
+        PhaseUpdateData phaseUdateData;
+        phaseUdateData.AddQuestUpdate(quest_id);
+        GetPhaseMgr().NotifyConditionChanged(phaseUdateData);
+    });
 }
 
 void Player::FailQuest(uint32 questId)
