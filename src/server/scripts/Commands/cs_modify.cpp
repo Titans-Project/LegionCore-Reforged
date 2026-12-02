@@ -1181,10 +1181,11 @@ public:
             return false;
         }
 
+        // a faction with a paragon bar takes the gain like a quest reward: the reputation itself, and what goes past
+        // exalted on the paragon bar (the paragon bar alone left an unexalted faction where it was)
         if (sDB2Manager.GetFactionParagon(factionEntry->ParagonFactionID))
             target->GetReputationMgr().ModifyParagonReputation(factionEntry, amount);
-        else
-            target->GetReputationMgr().ModifyReputation(factionEntry, amount);
+        target->GetReputationMgr().ModifyReputation(factionEntry, amount);
         handler->PSendSysMessage(LANG_COMMAND_MODIFY_REP, factionEntry->Name->Str[LOCALE_enUS], factionId,
             handler->GetNameLink(target).c_str(), target->GetReputationMgr().GetReputation(factionEntry));
         return true;
