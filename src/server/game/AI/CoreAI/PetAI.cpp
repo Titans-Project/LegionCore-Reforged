@@ -503,7 +503,9 @@ void PetAI::HandleReturnMovement()
     }
     else if (me->GetCharmerOrOwner()) // COMMAND_FOLLOW
     {
-        if (!me->GetCharmInfo()->IsFollowing() && !me->GetCharmInfo()->IsReturning() && me->GetDistance(me->GetCharmerOrOwner()) > sWorld->getRate(RATE_TARGET_POS_RECALCULATION_RANGE))
+        // a following pet whose movement was wiped (nothing left but idle) is sent back too
+        bool lostFollow = me->GetCharmInfo()->IsFollowing() && me->GetMotionMaster()->GetCurrentMovementGeneratorType() == IDLE_MOTION_TYPE;
+        if ((!me->GetCharmInfo()->IsFollowing() || lostFollow) && !me->GetCharmInfo()->IsReturning() && me->GetDistance(me->GetCharmerOrOwner()) > sWorld->getRate(RATE_TARGET_POS_RECALCULATION_RANGE))
         {
             //TC_LOG_DEBUG("misc", "PetAI::HandleReturnMovement Pet %u", me->GetEntry());
 
@@ -586,11 +588,12 @@ void PetAI::MovementInform(uint32 moveType, uint32 data)
         // otherwise we're probably chasing a creature
         if (me->GetCharmerOrOwner() && me->GetCharmInfo() && data == me->GetCharmerOrOwner()->GetGUIDLow() && me->GetCharmInfo()->IsReturning())
         {
+            // arrived, the pet now follows: left "not following", HandleReturnMovement sent it back again at every update,
+            // and the pet, already in place, swayed left and right on the spot
             me->GetCharmInfo()->SetIsAtStay(false);
             me->GetCharmInfo()->SetIsReturning(false);
-            me->GetCharmInfo()->SetIsFollowing(false);
+            me->GetCharmInfo()->SetIsFollowing(true);
             me->GetCharmInfo()->SetIsCommandAttack(false);
-            //me->GetMotionMaster()->Clear();
         }
         break;
     }
