@@ -237,6 +237,7 @@ void AddSC_instance_remember_the_sunwell();
 void AddSC_allied_race_void_elf();
 void AddSC_allied_race_lightforged_draenei();
 void AddSC_allied_race_highmountain_tauren();
+void AddSC_allied_races_embassy();
 void AddSC_DH_havoc_art_scenario();
 void AddSC_MawOfTheDamned();
 void AddSC_BladesOfTheFallenPrince();
@@ -505,6 +506,7 @@ void AddBrokenIslesScripts()
     AddSC_allied_race_void_elf();
     AddSC_allied_race_lightforged_draenei();
     AddSC_allied_race_highmountain_tauren();
+    AddSC_allied_races_embassy();
     AddSC_DH_havoc_art_scenario();
     AddSC_MawOfTheDamned();
     AddSC_BladesOfTheFallenPrince();

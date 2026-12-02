@@ -699,9 +699,13 @@ void WorldSession::HandleChoiceResponse(WorldPackets::Misc::ChoiceResponse& pack
     if (!playerChoiceResponse)
         return;
 
-    // a response hidden by its conditions cannot be picked either
+    // a response hidden by its conditions cannot be picked either; one shown locked says why
     if (!sConditionMgr->IsObjectMeetToConditions(_player, sConditionMgr->GetConditionsForNotGroupedEntry(CONDITION_SOURCE_TYPE_PLAYER_CHOICE_RESPONS, packet.ResponseID)))
+    {
+        if (_player->IsLockedChoiceResponse(packet.ChoiceID, packet.ResponseID))
+            SendNotification("%s", GetSessionDbcLocale() == LOCALE_frFR ? "Pr\xC3\xA9requis manquants" : "Missing requirements");
         return;
+    }
 
     _player->ClearOpenPlayerChoice();
 

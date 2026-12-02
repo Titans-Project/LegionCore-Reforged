@@ -22,6 +22,13 @@ INSERT INTO disables (`sourceType`, `entry`, `comment`) VALUES
 (1, 48639, '7.3 content - Army of the Light Emissary quest'),
 (1, 48642, '7.3 content - Argussian Reach Emissary quest');
 
+-- disable quest 49929/49930 The Call for Allies (offered in Dalaran at level 110: start of the allied races,
+-- whose recruitment asks for the Argussian Reach and the Army of the Light; A Choice of Allies follows it)
+DELETE FROM disables WHERE sourceType = 1 AND entry IN (49929, 49930);
+INSERT INTO disables (`sourceType`, `entry`, `comment`) VALUES
+(1, 49929, '7.3 content - The Call for Allies (Alliance)'),
+(1, 49930, '7.3 content - The Call for Allies (Horde)');
+
 -- disable Invasaion Point Argus Events
 UPDATE game_event SET start_time = '2035-07-04 17:00:00' WHERE eventEntry IN(180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191);
 

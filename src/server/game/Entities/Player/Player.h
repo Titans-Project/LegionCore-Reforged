@@ -3218,6 +3218,7 @@ class TC_GAME_API Player : public Unit, public GridObject<Player>
 
         uint32 SelectArfiactSpellForSpec(uint32 specID);
         void SendDisplayPlayerChoice(ObjectGuid sender, int32 choiceId);
+        bool IsLockedChoiceResponse(int32 choiceId, uint32 responseId);
         uint32 GetOpenPlayerChoice() const { return m_openPlayerChoiceId; }
         void ClearOpenPlayerChoice() { m_openPlayerChoiceId = 0; }
 

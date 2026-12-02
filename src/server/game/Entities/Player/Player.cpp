@@ -10270,6 +10270,7 @@ void Player::UpdateArea(uint32 newArea)
 	}
 
     PrepareAreaQuest(newArea);
+    sScriptMgr->OnPlayerUpdateArea(this, newArea);
 
     // previously this was in UpdateZone (but after UpdateArea) so nothing will break
     pvpInfo.inNoPvPArea = false;
@@ -38613,6 +38614,54 @@ float Player::GetRateLegendaryDrop(bool isBoss, bool isRareOrGo, bool isOplote, 
     return rate;
 }
 
+// The allied races' choice of an ally shows every race, as on the official servers: one the player has not
+// unlocked yet keeps its place, its button renamed, with what is still missing. The 7.3.5 client cannot grey a
+// choice button (its disabled state came with 8.0), and hiding the response left the window empty
+static bool IsChoiceShowingLockedResponses(int32 choiceId)
+{
+    return choiceId == 308 || choiceId == 322; // Horde, Alliance: "Which of the possible allies do you want to attract?"
+}
+
+// The achievements a locked response still asks for: its gate achievement (an account requirement such as 12447)
+// stands for others (You Are Now Prepared!, exalted with a faction), listed one by one when they are known
+static std::string DescribeMissingChoiceRequirements(Player* player, uint32 responseId, LocaleConstant locale)
+{
+    std::string list;
+    for (Condition const* condition : sConditionMgr->GetConditionsForNotGroupedEntry(CONDITION_SOURCE_TYPE_PLAYER_CHOICE_RESPONS, responseId))
+    {
+        if (condition->ConditionType != CONDITION_ACHIEVEMENT || condition->NegativeCondition)
+            continue;
+
+        AchievementEntry const* gate = sAchievementStore.LookupEntry(condition->ConditionValue1);
+        if (!gate || player->HasAchieved(gate->ID))
+            continue;
+
+        std::vector<AchievementEntry const*> missing;
+        if (CriteriaTree const* tree = sAchievementMgr->GetCriteriaTree(gate->CriteriaTree))
+            for (CriteriaTree const* child : tree->Children)
+                if (child->Criteria && child->Criteria->Entry && child->Criteria->Entry->Type == CRITERIA_TYPE_COMPLETE_ACHIEVEMENT)
+                    if (AchievementEntry const* needed = sAchievementStore.LookupEntry(child->Criteria->Entry->Asset))
+                        if (!player->HasAchieved(needed->ID))
+                            missing.push_back(needed);
+
+        if (missing.empty())
+            missing.push_back(gate);
+
+        for (AchievementEntry const* needed : missing)
+        {
+            list += "\n- ";
+            list += needed->Title->Get(locale);
+        }
+    }
+    return list;
+}
+
+bool Player::IsLockedChoiceResponse(int32 choiceId, uint32 responseId)
+{
+    return IsChoiceShowingLockedResponses(choiceId) &&
+        !sConditionMgr->IsObjectMeetToConditions(this, sConditionMgr->GetConditionsForNotGroupedEntry(CONDITION_SOURCE_TYPE_PLAYER_CHOICE_RESPONS, responseId));
+}
+
 void Player::SendDisplayPlayerChoice(ObjectGuid sender, int32 choiceId)
 {
     auto playerChoice = sObjectMgr->GetPlayerChoice(choiceId);
@@ -38640,8 +38689,13 @@ void Player::SendDisplayPlayerChoice(ObjectGuid sender, int32 choiceId)
     {
         auto const& playerChoiceResponseTemplate = playerChoice->Responses[i];
 
+        bool locked = false;
         if (!sConditionMgr->IsObjectMeetToConditions(this, sConditionMgr->GetConditionsForNotGroupedEntry(CONDITION_SOURCE_TYPE_PLAYER_CHOICE_RESPONS, playerChoiceResponseTemplate.ResponseId)))
-            continue;
+        {
+            if (!IsChoiceShowingLockedResponses(choiceId))
+                continue;
+            locked = true;
+        }
 
         // a response is not hidden because its reward is already owned (no such rule on TrinityCore)
 //        if (playerChoiceResponseTemplate.Reward)
@@ -38675,6 +38729,14 @@ void Player::SendDisplayPlayerChoice(ObjectGuid sender, int32 choiceId)
                 ObjectMgr::GetLocaleString(playerChoiceResponseLocale->Description, locale, playerChoiceResponse.Description);
                 ObjectMgr::GetLocaleString(playerChoiceResponseLocale->Confirmation, locale, playerChoiceResponse.Confirmation);
             }
+        }
+
+        if (locked)
+        {
+            bool const french = GetSession()->GetSessionDbcLocale() == LOCALE_frFR;
+            playerChoiceResponse.Answer = french ? "Pr\xC3\xA9requis manquants" : "Missing requirements";
+            playerChoiceResponse.Description += french ? "\n\n|cffff2020Pr\xC3\xA9requis manquants :|r" : "\n\n|cffff2020Missing requirements:|r";
+            playerChoiceResponse.Description += DescribeMissingChoiceRequirements(this, playerChoiceResponseTemplate.ResponseId, GetSession()->GetSessionDbcLocale());
         }
 
         if (playerChoiceResponseTemplate.Reward)
