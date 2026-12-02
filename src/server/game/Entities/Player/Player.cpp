@@ -22621,7 +22621,10 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
     }
 
     // if the player is in an instance and it has been reset in the meantime teleport him to the entrance
-    if (instanceId && !sInstanceSaveMgr->GetInstanceSave(instanceId) && !map->IsBattlegroundOrArena() && !map->CanCreatedZone() && !map->IsGarrison())
+    // a quest scenario is rebuilt at the step saved for the player (Scenario::RestoreSavedStep): he stays where he logged
+    // out instead of being sent to a safe location, which for most scenario maps is outside the playable area
+    bool const questScenario = map->IsScenario() && !map->isChallenge();
+    if (instanceId && !questScenario && !sInstanceSaveMgr->GetInstanceSave(instanceId) && !map->IsBattlegroundOrArena() && !map->CanCreatedZone() && !map->IsGarrison())
     {
         AreaTriggerStruct const* at = sAreaTriggerDataStore->GetMapEntranceTrigger(mapId);
         if (at)

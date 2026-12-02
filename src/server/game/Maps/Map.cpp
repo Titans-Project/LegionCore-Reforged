@@ -3767,7 +3767,8 @@ void InstanceMap::RemovePlayerFromMap(Player* player, bool remove)
 
     // leaving a quest scenario on purpose starts it over next time; a disconnection, or a death that sends the ghost
     // out, keeps the instance and the step reached
-    if (IsScenario() && !player->GetSession()->PlayerLogout() && player->IsAlive())
+    // a logout takes the player off the map (IsRemoveFromMap) before the session is marked as logging out: both are one
+    if (IsScenario() && !player->GetSession()->PlayerLogout() && !player->IsRemoveFromMap() && player->IsAlive())
     {
         if (Scenario* scenario = Scenario::KeepingProgressOn(this))
             scenario->ForgetSavedStep(player);
