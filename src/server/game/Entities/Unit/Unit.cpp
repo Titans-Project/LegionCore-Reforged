@@ -14718,6 +14718,20 @@ static bool LacksFlyingLicense(Unit const* unit, MountCapabilityEntry const* mou
     return license && !const_cast<Unit*>(unit)->HasSpell(license);
 }
 
+// The speed auras of the mount capabilities (86458 ground, 86461 flying, ...): a unit keeps at most its current mount's
+static std::set<uint32> const& GetMountCapabilitySpeedAuras()
+{
+    static std::set<uint32> const speedAuras = []
+    {
+        std::set<uint32> ids;
+        for (MountCapabilityEntry const* capability : sMountCapabilityStore)
+            if (capability->ModSpellAuraID)
+                ids.insert(capability->ModSpellAuraID);
+        return ids;
+    }();
+    return speedAuras;
+}
+
 void Unit::UpdateMount()
 {
     MountCapabilityEntry const* newMount = nullptr;
@@ -14858,6 +14872,14 @@ void Unit::UpdateMount()
 
         _mount = newMount;
     }
+
+    // A speed aura of another capability is saved with the character and comes back at login, while the mount it
+    // belonged to is forgotten: a flying one there kept the flight (resent to the client at login and after every far
+    // teleport) on a ground mount, or with no mount at all. Only the current mount's stays
+    uint32 currentSpeedAura = _mount ? _mount->ModSpellAuraID : 0;
+    for (uint32 speedAura : GetMountCapabilitySpeedAuras())
+        if (speedAura != currentSpeedAura && HasAura(speedAura))
+            RemoveAurasDueToSpell(speedAura);
 }
 
 MountCapabilityEntry const* Unit::GetMountCapability(uint32 mountType) const
