@@ -107,6 +107,7 @@ std::map<uint32, uint32> const ConversationLength =
 Position const CrystalPos       = { 3503.14f, -436.938f, -9.9f, 4.36366f };
 Position const BeaconPos        = { 3133.08f, -637.898f, -107.338f, 3.52056f };
 Position const ScenarioStartPos = { 3494.7f, -779.5f, 41.75f, 0.6f };
+Position const ForgeSafeLoc = { 3400.5f, -607.3f, 20.8f, 1.5f };
 
 Position const ResumePos[] =
 {
@@ -592,11 +593,12 @@ struct npc_forge_of_aeons_crystal : public ScriptedAI
 enum LightforgedBeacon
 {
     QUEST_FORGE_OF_AEONS        = 49266,
-    QUEST_FOR_THE_LIGHT         = 50071
+    QUEST_FOR_THE_LIGHT         = 50071,
+    QUEST_FOR_THE_ALLIANCE      = 49772     // a new Lightforged Draenei's first quest, from the Vindicaar to Stormwind
 };
 
 WorldLocation const ForgeEntrance(MAP_FORGE_OF_AEONS, 3390.96f, -755.794f, 36.1891f, 0.0f);
-WorldLocation const StormwindEmbassy(0, -8165.723f, 781.553f, 76.748f, 2.128f);
+WorldLocation const StormwindEmbassy(0, -8187.721f, 782.624f, 72.562f, 0.726f);
 
 // 130511 - Lightforged Beacon, on the Vindicaar
 // it sent every click into the Forge, For the Light! included
@@ -610,9 +612,11 @@ struct npc_lightforged_beacon_vindicaar : public ScriptedAI
         if (!player)
             return;
 
+        QuestStatus const forTheAlliance = player->GetQuestStatus(QUEST_FOR_THE_ALLIANCE);
         if (player->GetQuestStatus(QUEST_FORGE_OF_AEONS) == QUEST_STATUS_INCOMPLETE)
             player->TeleportTo(ForgeEntrance);
-        else if (player->GetQuestStatus(QUEST_FOR_THE_LIGHT) != QUEST_STATUS_NONE || player->GetQuestRewardStatus(QUEST_FORGE_OF_AEONS))
+        else if (forTheAlliance == QUEST_STATUS_INCOMPLETE || forTheAlliance == QUEST_STATUS_COMPLETE
+            || player->GetQuestStatus(QUEST_FOR_THE_LIGHT) != QUEST_STATUS_NONE || player->GetQuestRewardStatus(QUEST_FORGE_OF_AEONS))
             player->TeleportTo(StormwindEmbassy);
     }
 };
@@ -628,10 +632,12 @@ struct instance_forge_of_aeons : public InstanceScript
     // T'paartos is only updated near a player: the map puts him back in place as soon as he is loaded
     ObjectGuid _tpaartosToPlace;
 
-    // the client's safe location of this map is outside the cave: a ghost comes back at the start of the scenario
-    WorldLocation* GetClosestGraveYard(float /*x*/, float /*y*/, float /*z*/) override
+    // the client's start safe location (6272) is outside the cave: a ghost comes back at the start of the scenario,
+    // or at the forge's own safe location (6307) when it died nearer to it
+    WorldLocation* GetClosestGraveYard(float x, float y, float z) override
     {
-        _graveyard.WorldRelocate(MAP_FORGE_OF_AEONS, ScenarioStartPos.GetPositionX(), ScenarioStartPos.GetPositionY(), ScenarioStartPos.GetPositionZ(), ScenarioStartPos.GetOrientation());
+        Position const& spot = ScenarioStartPos.GetExactDistSq(x, y, z) <= ForgeSafeLoc.GetExactDistSq(x, y, z) ? ScenarioStartPos : ForgeSafeLoc;
+        _graveyard.WorldRelocate(MAP_FORGE_OF_AEONS, spot.GetPositionX(), spot.GetPositionY(), spot.GetPositionZ(), spot.GetOrientation());
         return &_graveyard;
     }
 
