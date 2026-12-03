@@ -385,6 +385,8 @@ class TC_GAME_API AchievementMgr
         bool CheckModifierTree(uint32 modifierTreeId, AchievementCachePtr cachePtr);
         void RemoveCriteriaProgress(CriteriaTree const* criteriaTree);
         void ResetCriteriaTreeProgress(CriteriaTree const* tree);
+        // a resumed scenario takes back the count its objectives had
+        void RestoreCriteriaProgress(CriteriaTree const* tree, uint64 counter, Player* referencePlayer) { SetCriteriaProgress(tree, uint32(counter), referencePlayer, PROGRESS_SET); }
 
         uint64 m_canUpdateAchiev = 0;
         bool m_loginLevelCheck = false;

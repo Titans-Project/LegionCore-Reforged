@@ -456,12 +456,50 @@ void Scenario::RestoreDoneSpawns(Player* player, uint8 step)
     while (result->NextRow());
 }
 
+void Scenario::SaveCriteriaProgress(uint32 treeId, uint64 counter) const
+{
+    if (_restoringStep || !KeepsProgress() || IsCompleted(false))
+        return;
+
+    uint32 const id = scenarioId;
+    uint8 const step = currentStep;
+    curMap->ApplyOnEveryPlayer([id, step, treeId, counter](Player* player)
+    {
+        CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_REP_CHARACTER_SCENARIO_CRITERIA);
+        stmt->setUInt64(0, player->GetGUIDLow());
+        stmt->setUInt32(1, id);
+        stmt->setUInt8(2, step);
+        stmt->setUInt32(3, treeId);
+        stmt->setUInt64(4, counter);
+        CharacterDatabase.Execute(stmt);
+    });
+}
+
+void Scenario::RestoreCriteriaProgress(Player* player, uint8 step)
+{
+    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_CHARACTER_SCENARIO_CRITERIA);
+    stmt->setUInt64(0, player->GetGUIDLow());
+    stmt->setUInt32(1, scenarioId);
+    stmt->setUInt8(2, step);
+    PreparedQueryResult result = CharacterDatabase.Query(stmt);
+    if (!result)
+        return;
+
+    do
+    {
+        Field* fields = result->Fetch();
+        if (CriteriaTree const* tree = sAchievementMgr->GetCriteriaTree(fields[0].GetUInt32()))
+            m_achievementMgr.RestoreCriteriaProgress(tree, fields[1].GetUInt64(), player);
+    }
+    while (result->NextRow());
+}
+
 void Scenario::ForgetSavedStep(Player* player) const
 {
     if (!player || !KeepsProgress())
         return;
 
-    for (CharacterDatabaseStatements index : { CHAR_DEL_CHARACTER_SCENARIO_STEP, CHAR_DEL_CHARACTER_SCENARIO_SPAWNS })
+    for (CharacterDatabaseStatements index : { CHAR_DEL_CHARACTER_SCENARIO_STEP, CHAR_DEL_CHARACTER_SCENARIO_SPAWNS, CHAR_DEL_CHARACTER_SCENARIO_CRITERIA })
     {
         CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(index);
         stmt->setUInt64(0, player->GetGUIDLow());
@@ -491,10 +529,18 @@ void Scenario::RestoreSavedStep(Player* player)
     }
 
     uint8 const step = (*result)[0].GetUInt8();
-    if (step <= currentStep || step >= GetStepCount(false))
+    if (step >= GetStepCount(false))
         return;
 
-    // the steps before it are done; the one reached starts over from its beginning
+    if (step <= currentStep)
+    {
+        _restoringStep = true;
+        RestoreCriteriaProgress(player, currentStep);
+        _restoringStep = false;
+        return;
+    }
+
+    // the steps before it are done; the one reached takes back the count of its objectives
     for (uint8 i = 0; i < step; ++i)
         if (ScenarioStepEntry const* done = GetStepAt(steps, i))
         {
@@ -504,6 +550,7 @@ void Scenario::RestoreSavedStep(Player* player)
 
     _restoringStep = true;
     SetCurrentStep(step);
+    RestoreCriteriaProgress(player, step);
     _restoringStep = false;
 
     if (ScenarioStepEntry const* reached = GetStepAt(steps, step))

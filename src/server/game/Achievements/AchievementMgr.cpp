@@ -2490,6 +2490,9 @@ bool AchievementMgr<T>::SetCriteriaProgress(CriteriaTree const* tree, uint32 cha
     if (!progress) // If thread prioblem
         return false;
 
+    if constexpr (std::is_same_v<T, Scenario>)
+        _owner->SaveCriteriaProgress(tree->ID, progress->Counter);
+
     CriteriaTree const* treeParent = sAchievementMgr->GetCriteriaTree(progress->parent ? progress->parent->ID : 0);
     progress->date = GameTime::GetGameTime(); // set the date to the latest update.
 

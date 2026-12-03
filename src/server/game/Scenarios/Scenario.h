@@ -112,10 +112,13 @@ public:
     // what was done in the finished steps stays done: placed creatures killed, objects used (type 0 and 1)
     void RecordDoneSpawn(uint8 type, uint64 spawn);
     bool IsDoneGameObject(uint64 spawn) const { return _doneGameObjects.count(spawn) != 0; }
+    // the objectives of the step in progress keep their count too
+    void SaveCriteriaProgress(uint32 treeId, uint64 counter) const;
 
 protected:
     void SaveStep() const;
     void RestoreDoneSpawns(Player* player, uint8 step);
+    void RestoreCriteriaProgress(Player* player, uint8 step);
     bool _restoringStep = false;
     std::unordered_set<uint64> _doneGameObjects;
 
