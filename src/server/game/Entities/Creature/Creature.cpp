@@ -3220,6 +3220,9 @@ void Creature::SendAIReaction(AiReaction reactionType)
 
 void Creature::CallAssistance()
 {
+    if (GetCreatureTemplate()->flags_extra & CREATURE_FLAG_EXTRA_NO_CALL_ASSIST)
+        return;
+
     if (!IsAlreadyCallAssistance() && getVictim() && !isPet() && !isCharmed())
     {
         SetNoCallAssistance(true);
