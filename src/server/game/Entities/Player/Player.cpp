@@ -38710,6 +38710,25 @@ static bool IsChoiceShowingLockedResponses(int32 choiceId)
     return choiceId == 308 || choiceId == 322; // Horde, Alliance: "Which of the possible allies do you want to attract?"
 }
 
+// An ally already chosen leaves the window when the choice comes back for the second ally: its reward spell hands
+// in the race's hidden unlock quest, and picking it again did nothing
+static bool IsAllyAlreadyChosen(Player* player, int32 choiceId, PlayerChoiceResponse const& response)
+{
+    if (!IsChoiceShowingLockedResponses(choiceId) || !response.Reward || !response.Reward->SpellID)
+        return false;
+
+    SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(response.Reward->SpellID);
+    if (!spellInfo)
+        return false;
+
+    for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+        if (SpellEffectInfo const* effect = spellInfo->GetEffect(i))
+            if (effect->Effect == SPELL_EFFECT_QUEST_COMPLETE && effect->MiscValue && player->GetQuestRewardStatus(effect->MiscValue))
+                return true;
+
+    return false;
+}
+
 // The achievements a locked response still asks for: its gate achievement (an account requirement such as 12447)
 // stands for others (You Are Now Prepared!, exalted with a faction), listed one by one when they are known
 static std::string DescribeMissingChoiceRequirements(Player* player, uint32 responseId, LocaleConstant locale)
@@ -38776,6 +38795,9 @@ void Player::SendDisplayPlayerChoice(ObjectGuid sender, int32 choiceId)
     for (std::size_t i = 0; i < playerChoice->Responses.size(); ++i)
     {
         auto const& playerChoiceResponseTemplate = playerChoice->Responses[i];
+
+        if (IsAllyAlreadyChosen(this, choiceId, playerChoiceResponseTemplate))
+            continue;
 
         bool locked = false;
         if (!sConditionMgr->IsObjectMeetToConditions(this, sConditionMgr->GetConditionsForNotGroupedEntry(CONDITION_SOURCE_TYPE_PLAYER_CHOICE_RESPONS, playerChoiceResponseTemplate.ResponseId)))
