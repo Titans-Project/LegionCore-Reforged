@@ -666,6 +666,40 @@ public:
 };
 
 
+// an allied race starts at level 20 with its racial mount, but was created without Apprentice Riding and with a starting
+// bar written for another specialization than the one it gets
+class player_allied_race_start : public PlayerScript
+{
+public:
+    player_allied_race_start() : PlayerScript("player_allied_race_start") { }
+
+    void OnLogin(Player* player, bool firstLogin) override
+    {
+        switch (player->getRace())
+        {
+            case RACE_NIGHTBORNE:
+            case RACE_HIGHMOUNTAIN_TAUREN:
+            case RACE_VOID_ELF:
+            case RACE_LIGHTFORGED_DRAENEI:
+                break;
+            default:
+                return;
+        }
+
+        if (player->getLevel() >= 20 && !player->HasSpell(SPELL_APPRENTICE_RIDING))
+            player->learnSpell(SPELL_APPRENTICE_RIDING, false);
+
+        if (firstLogin)
+        {
+            player->PlaceKnownSpellsOnActionBar(true);
+            player->SendInitialActionButtons();
+        }
+    }
+
+private:
+    static constexpr uint32 SPELL_APPRENTICE_RIDING = 33388;
+};
+
 class player_hyjal_protectors_random : public PlayerScript
 {
 public:
@@ -1011,6 +1045,7 @@ void AddSC_player_special_scripts()
     new System_Flood_And_RSP();
     new player_teleport_windikar();
     new player_level_rewards();
+    new player_allied_race_start();
     new player_hyjal_protectors_random();
     new playerScriptWoDMisc();
     new playerScriptWeeklyQuests();

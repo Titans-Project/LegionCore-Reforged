@@ -2438,6 +2438,7 @@ class TC_GAME_API Player : public Unit, public GridObject<Player>
 
         ActionButton* AddActionButton(uint8 button, uint64 action, uint8 type);
         void RemoveActionButton(uint8 button);
+        void PlaceKnownSpellsOnActionBar(bool dropUnknownSpells);
         ActionButton const* GetActionButton(uint8 button);
         void SendInitialActionButtons() { SendActionButtons(0); }
         void SendActionButtons(uint32 state);

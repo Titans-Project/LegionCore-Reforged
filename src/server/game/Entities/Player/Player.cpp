@@ -668,7 +668,8 @@ bool Player::Create(ObjectGuid::LowType guidlow, WorldPackets::Character::Charac
     Relocate(loc.GetPositionX(), loc.GetPositionY(), loc.GetPositionZ(), loc.GetOrientation());
     SetHomebind(loc, 0);
 
-    if (ChrSpecializationEntry const* defaultSpec = sDB2Manager.GetDefaultChrSpecializationForClass(getClass()))
+    // the class is not set on the player yet: read from the creation request, getClass() gave no specialization at all
+    if (ChrSpecializationEntry const* defaultSpec = sDB2Manager.GetDefaultChrSpecializationForClass(createInfo->Class))
     {
         SetActiveTalentGroup(defaultSpec->OrderIndex);
         SetPrimarySpecialization(defaultSpec->ID);
@@ -8649,6 +8650,63 @@ void Player::RemoveActionButton(uint8 button)
 
     TC_LOG_DEBUG("entities.player", "Player::RemoveActionButton: Player '%s' (%s) removed action button '%u'",
         GetName(), GetGUID().ToString().c_str(), button);
+}
+
+// The 7.3.5 client puts a spell on the bar when it is learned with a message: the spells learned silently (a character
+// created at level 20, a specialization chosen for the first time) left an empty bar
+void Player::PlaceKnownSpellsOnActionBar(bool dropUnknownSpells)
+{
+    uint8 const mainBarSize = 12;
+
+    std::unordered_set<uint64> onBars;
+    for (auto const& itr : m_actionButtons)
+    {
+        if (itr.second.uState == ACTIONBUTTON_DELETED || itr.second.GetType() != ACTION_BUTTON_SPELL)
+            continue;
+
+        // the starting bar of a race and class is written for one specialization
+        if (dropUnknownSpells && itr.first < mainBarSize && !HasSpell(uint32(itr.second.GetAction())))
+            continue;
+
+        onBars.insert(itr.second.GetAction());
+    }
+
+    if (dropUnknownSpells)
+        for (uint8 button = 0; button < mainBarSize; ++button)
+            if (ActionButton const* ab = GetActionButton(button))
+                if (ab->GetType() == ACTION_BUTTON_SPELL && !HasSpell(uint32(ab->GetAction())))
+                    RemoveActionButton(button);
+
+    std::vector<SpellInfo const*> spells;
+    for (auto const& itr : m_spells)
+    {
+        if (itr.second.state == PLAYERSPELL_REMOVED || !itr.second.active || itr.second.disabled || onBars.count(itr.first))
+            continue;
+
+        SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(itr.first);
+        if (!spellInfo || spellInfo->IsPassive())
+            continue;
+
+        // class abilities, and the racial ones (their skill lines share a category with the secondary professions)
+        bool classOrRace = false;
+        SkillLineAbilityMapBounds bounds = sSpellMgr->GetSkillLineAbilityMapBounds(itr.first);
+        for (auto sla = bounds.first; sla != bounds.second && !classOrRace; ++sla)
+            if (SkillLineEntry const* skill = sSkillLineStore.LookupEntry(sla->second->SkillLine))
+                classOrRace = skill->CategoryID == SKILL_CATEGORY_CLASS || (skill->CategoryID == SKILL_CATEGORY_SECONDARY && sla->second->RaceMask);
+
+        if (classOrRace)
+            spells.push_back(spellInfo);
+    }
+
+    std::sort(spells.begin(), spells.end(), [](SpellInfo const* a, SpellInfo const* b)
+    {
+        return a->SpellLevel != b->SpellLevel ? a->SpellLevel < b->SpellLevel : a->Id < b->Id;
+    });
+
+    auto next = spells.begin();
+    for (uint8 button = 0; button < mainBarSize && next != spells.end(); ++button)
+        if (!GetActionButton(button))
+            AddActionButton(button, (*next++)->Id, ACTION_BUTTON_SPELL);
 }
 
 ActionButton const* Player::GetActionButton(uint8 button)
@@ -34763,6 +34821,13 @@ void Player::ActivateTalentGroup(ChrSpecializationEntry const* spec)
     stmt->setUInt8(1, GetActiveTalentGroup());
     // Also without saved buttons: the previous specialization's ones would stay, and buttons placed over them would be updated instead of saved
     _LoadActions(CharacterDatabase.Query(stmt));
+
+    // a specialization played for the first time has no bar of its own
+    bool emptyMainBar = true;
+    for (uint8 button = 0; button < 12 && emptyMainBar; ++button)
+        emptyMainBar = !GetActionButton(button);
+    if (emptyMainBar)
+        PlaceKnownSpellsOnActionBar(false);
 
     SendActionButtons(1);
     InitialPowers();
