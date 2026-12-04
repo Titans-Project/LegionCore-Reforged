@@ -1,5 +1,16 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///   Copyright 2008-2018 TrinityCore    ///
+///   <http://www.trinitycore.org/>      ///
+///                                      ///
+////////////////////////////////////////////
+
 /*
- * Copyright (C) 2008-2018 TrinityCore <https://www.trinitycore.org/>
  * Copyright (C) 2005-2010 MaNGOS <http://getmangos.com/>
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -496,13 +507,23 @@ namespace VMAP
 
     class WModelAreaCallback {
         public:
-            WModelAreaCallback(const std::vector<GroupModel> &vals, const Vector3 &down):
-                prims(vals.begin()), hit(vals.end()), minVol(G3D::finf()), zDist(G3D::finf()), zVec(down) { }
+            WModelAreaCallback(WorldModel const* model, const std::vector<GroupModel> &vals, const Vector3 &down):
+                model(model), prims(vals.begin()), hit(vals.end()), minVol(G3D::finf()), zDist(G3D::finf()), zVec(down) { }
+            WorldModel const* model;
             std::vector<GroupModel>::const_iterator prims;
             std::vector<GroupModel>::const_iterator hit;
             float minVol;
             float zDist;
             Vector3 zVec;
+            // an indoor group only holds a point that has some of the building overhead
+            bool HasCeilingAbove(GroupModel const& group, const Vector3& point) const
+            {
+                if (!(group.GetMogpFlags() & MOGP_FLAG_INDOOR))
+                    return true;
+                float dist = G3D::finf();
+                return model->IntersectRay(G3D::Ray(point, -zVec), dist, false, ModelIgnoreFlags::Nothing);
+            }
+
             void operator()(const Vector3& point, uint32 entry)
             {
                 float group_Z;
@@ -510,7 +531,7 @@ namespace VMAP
                 //if (pVol < minVol)
                 //{
                     /* if (prims[entry].iBound.contains(point)) */
-                    if (prims[entry].IsInsideObject(point, zVec, group_Z))
+                    if (prims[entry].IsInsideObject(point, zVec, group_Z) && HasCeilingAbove(prims[entry], point))
                     {
                         //minVol = pVol;
                         //hit = prims + entry;
@@ -536,7 +557,7 @@ namespace VMAP
         if (groupModels.empty())
             return false;
 
-        WModelAreaCallback callback(groupModels, down);
+        WModelAreaCallback callback(this, groupModels, down);
         groupTree.intersectPoint(p, callback);
         if (callback.hit != groupModels.end())
         {
@@ -555,7 +576,7 @@ namespace VMAP
         if (groupModels.empty())
             return false;
 
-        WModelAreaCallback callback(groupModels, down);
+        WModelAreaCallback callback(this, groupModels, down);
         groupTree.intersectPoint(p, callback);
         if (callback.hit != groupModels.end())
         {
