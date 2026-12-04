@@ -131,7 +131,8 @@ void WorldSession::HandleCharEnum(PreparedQueryResult result, bool isDeleted)
             WorldPackets::Character::EnumCharactersResult::RaceUnlock raceUnlock;
             raceUnlock.RaceID = requirement.first;
             raceUnlock.HasExpansion = GetAccountExpansion() >= requirement.second.Expansion;
-            raceUnlock.HasAchievement = requirement.second.AchievementId == 0 || HasAchievement(requirement.second.AchievementId);
+            raceUnlock.HasAchievement = requirement.second.AchievementId == 0 || sWorld->getBoolConfig(CONFIG_ALLIED_RACES_UNLOCKED)
+                || HasAchievement(requirement.second.AchievementId);
             raceUnlock.HasHeritageArmor = true;
             charEnum.RaceUnlockData.push_back(raceUnlock);
         }
@@ -294,13 +295,12 @@ void WorldSession::HandleCharCreateOpcode(WorldPackets::Character::CreateChar& c
         return;
     }
 
-    //if (raceExpansionRequirement->AchievementId && !)
-    //{
-    //    TC_LOG_ERROR("entities.player.cheat", "Expansion %u account:[%d] tried to Create character without achievement %u race (%u)",
-    //        GetAccountExpansion(), GetAccountId(), raceExpansionRequirement->AchievementId, charCreate.CreateInfo->Race);
-    //    SendCharCreate(CHAR_CREATE_ALLIED_RACE_ACHIEVEMENT);
-    //    return;
-    //}
+    // an allied race asks for its recruitment achievement, unless AlliedRaces.Unlocked opens them all
+    if (raceExpansionRequirement->AchievementId && !sWorld->getBoolConfig(CONFIG_ALLIED_RACES_UNLOCKED) && !HasAchievement(raceExpansionRequirement->AchievementId))
+    {
+        SendCharCreate(CHAR_CREATE_ALLIED_RACE_ACHIEVEMENT);
+        return;
+    }
 
     // check name limitations
     ResponseCodes res = sCharacterDataStore->CheckPlayerName(charCreate.CreateInfo->Name, GetSessionDbcLocale(), true);
@@ -1668,6 +1668,12 @@ void WorldSession::HandleCharRaceOrFactionChange(WorldPackets::Character::CharRa
     if (raceExpansionRequirement->Expansion > GetAccountExpansion())
     {
         SendCharFactionChange(CHAR_CREATE_EXPANSION, info);
+        return;
+    }
+
+    if (raceExpansionRequirement->AchievementId && !sWorld->getBoolConfig(CONFIG_ALLIED_RACES_UNLOCKED) && !HasAchievement(raceExpansionRequirement->AchievementId))
+    {
+        SendCharFactionChange(CHAR_CREATE_ALLIED_RACE_ACHIEVEMENT, info);
         return;
     }
 

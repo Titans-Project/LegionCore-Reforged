@@ -953,6 +953,25 @@ bool Player::Create(ObjectGuid::LowType guidlow, WorldPackets::Character::Charac
         if (PlayerInfo const* allInfo = sObjectMgr->GetPlayerInfo(RACE_NONE, CLASS_NONE))
             for (auto const& itr : allInfo->item)
                 StoreNewItemInBestSlots(itr.item_id, itr.item_amount, true, itr.item_bonusListIDs);
+
+        // AlliedRaces.Unlocked: no recruitment, so an allied race starts with its race's mount and tabard
+        if (sWorld->getBoolConfig(CONFIG_ALLIED_RACES_UNLOCKED))
+        {
+            uint32 mount = 0;
+            uint32 tabard = 0;
+            switch (getRace())
+            {
+                case RACE_NIGHTBORNE:           mount = 156487; tabard = 157759; break;    // Nightborne Manasaber, Shal'dorei Tabard
+                case RACE_HIGHMOUNTAIN_TAUREN:  mount = 155662; tabard = 157757; break;    // Highmountain Thunderhoof, Highmountain Tabard
+                case RACE_VOID_ELF:             mount = 156486; tabard = 157758; break;    // Starcursed Voidstrider, Ren'dorei Tabard
+                case RACE_LIGHTFORGED_DRAENEI:  mount = 155656; tabard = 157756; break;    // Lightforged Felcrusher, Lightforged Tabard
+                default: break;
+            }
+            if (mount)
+                StoreNewItemInBestSlots(mount, 1);
+            if (tabard)
+                StoreNewItemInBestSlots(tabard, 1);
+        }
     }
 
     for (uint8 i = INVENTORY_SLOT_ITEM_START; i < GetInventoryEndSlot(); ++i)

@@ -130,6 +130,14 @@ namespace
             ++count;
         }
 
+        // AlliedRaces.Unlocked: no recruitment, The Call for Allies is closed
+        if (sWorld->getBoolConfig(CONFIG_ALLIED_RACES_UNLOCKED))
+            for (uint32 questId : { 49929u, 49930u })
+                if (!m_DisableMap[DISABLE_TYPE_QUEST].count(questId))
+                {
+                    AddDisable(DISABLE_TYPE_QUEST, questId).flags = 0;
+                    ++count;
+                }
         return count;
     }
 

@@ -46,6 +46,15 @@ Game.Patch = 7
 Game.Patch.ContentScripts = 1
 
 #
+#    AlliedRaces.Unlocked
+#        1 - every allied race is unlocked for every account at every tier, with no recruitment quest nor scenario.
+#            The Call for Allies is closed, and an allied race character starts with its race's mount and tabard.
+#        0 - as on retail: from the 7.3 tier on, each race is unlocked by its quest chain and recruitment achievement.
+#        Default: 0
+
+AlliedRaces.Unlocked = 0
+
+#
 #    Legionfall.ContributionsRequired
 #        Number of contributions (100 War Supplies each) needed to build a Broken Shore building:
 #        Mage Tower, Command Center, Nether Disruptor. On retail a whole region contributed; the

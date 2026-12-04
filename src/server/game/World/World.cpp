@@ -1523,6 +1523,7 @@ void World::LoadConfigSettings(bool reload)
     m_int_configs[CONFIG_PVP_ACTIVE_STEP] = sConfigMgr->GetIntDefault("PvP.ActiveStep", 0);
 
     m_bool_configs[CONFIG_PARAGON_ENABLE]  = sConfigMgr->GetBoolDefault("ParagonEnable", true);
+    m_bool_configs[CONFIG_ALLIED_RACES_UNLOCKED] = sConfigMgr->GetBoolDefault("AlliedRaces.Unlocked", false);
 
     m_bool_configs[CONFIG_ARTIFACT_TIER_ENABLE]  = sConfigMgr->GetBoolDefault("ArtifactTierEnable", true);
 
