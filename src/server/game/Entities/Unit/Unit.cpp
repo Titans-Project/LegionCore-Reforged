@@ -69,6 +69,7 @@
 #include "SpellMgr.h"
 #include "SpellPackets.h"
 #include "TemporarySummon.h"
+#include "Timewalking.h"
 #include "Totem.h"
 #include "Transport.h"
 #include "UpdateFieldFlags.h"
@@ -26580,8 +26581,9 @@ void Unit::GeneratePersonalLoot(Creature* creature, Player* anyLooter)
     uint32 lootid = creature->GetCreatureTemplate()->lootid;
 
     uint8 LootMethod = anyLooter->GetGroup() ? anyLooter->GetGroup()->GetLootMethod() : PERSONAL_LOOT;
-    bool isPersonalGroup = LootMethod == PERSONAL_LOOT;
     Map* map = creature->GetMap();
+    // a timewalking raid always hands out personal loot, whatever the leader chose, as at Blizzard
+    bool isPersonalGroup = LootMethod == PERSONAL_LOOT || map->GetLootDifficulty() == DIFFICULTY_TIMEWALKING_RAID;
     uint32 spellForRep = 0;
     uint32 spellForBonusLoot = 0;
     uint32 cooldownid = creature->GetEntry();
@@ -26614,6 +26616,14 @@ void Unit::GeneratePersonalLoot(Creature* creature, Player* anyLooter)
             lootid = goEntry;
             cooldowntype = TYPE_GO;
         }
+    }
+
+    if (map->GetLootDifficulty() == DIFFICULTY_TIMEWALKING_RAID && !goEntry)
+    {
+        // a council's members all give its loot, once per player: the first of them to die hands it out
+        uint32 const carrier = Timewalking::GetLootCarrier(creature->GetEntry());
+        lootid = Timewalking::GetRaidLootId(carrier, lootid);
+        cooldownid = carrier;
     }
 
     if (!lootid)

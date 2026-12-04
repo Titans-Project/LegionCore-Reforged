@@ -258,6 +258,7 @@ enum WorldBoolConfigs
     // Azeroth. Deliberately detached from Game.Patch: these are events an administrator opens
     // and closes at will, not consequences of the content tier.
     CONFIG_TIMEWALKING_ENABLE,
+    CONFIG_TIMEWALKING_RAIDS,
     CONFIG_DEMON_INVASION_PREPATCH_ENABLE,
     CONFIG_ARGUS_IN_SKY_ENABLE,
     CONFIG_SILITHUS_WOUND_DEFAULT,

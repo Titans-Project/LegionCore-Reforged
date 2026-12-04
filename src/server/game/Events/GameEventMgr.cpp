@@ -141,6 +141,10 @@ bool GameEventMgr::CheckOneGameEvent(uint16 entry) const
     if (sWorld->getIntConfig(CONFIG_LEGION_ENABLED_PATCH) < GetEventRequiredPatch(entry))
         return false;
 
+    // Mists of Pandaria timewalking came with 7.1.5
+    if (mGameEvent[entry].holiday_id == HOLIDAY_TIMEWALKING_PANDARIA && sWorld->getIntConfig(CONFIG_LEGION_ENABLED_PATCH) < PATCH_7_1_5)
+        return false;
+
     // timewalking switched off: its weeks never start, so its queues, quests and vendors stay away
     if (!sWorld->getBoolConfig(CONFIG_TIMEWALKING_ENABLE))
         switch (mGameEvent[entry].holiday_id)
@@ -688,7 +692,7 @@ void GameEventMgr::LoadFromDB()
                     continue;
                 }
 
-                // the timewalking raids' weekly quests: the raids are not open
+                // a timewalking raid's weekly quest waits for its raid (Timewalking.Raids.Enable, Game.Patch)
                 if (!Timewalking::IsQuestOpen(quest))
                     continue;
 

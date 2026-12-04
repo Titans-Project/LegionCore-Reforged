@@ -108,6 +108,7 @@
 #include "SpellMgr.h"
 #include "SpellPackets.h"
 #include "TalentPackets.h"
+#include "Timewalking.h"
 #include "ToyPackets.h"
 #include "TradeData.h"
 #include "Transport.h"
@@ -11998,9 +11999,18 @@ void Player::SendLoot(ObjectGuid guid, LootType loot_type, bool AoeLoot, uint8 p
 
         bool personal = go->IsPersonal();
 
+        // A timewalking raid's boss chest gives every player one roll of its timewalking loot, like a boss
+        // of the same raid: a second roll is refused once the first loot is taken.
+        uint32 const timewalkingLootId = GetMap()->GetLootDifficulty() == DIFFICULTY_TIMEWALKING_RAID ? Timewalking::GetRaidChestLootId(go->GetEntry()) : 0;
+        if (timewalkingLootId && !go->AddTimewalkingLooter(GetGUID()) && !lootPesonal->personal)
+        {
+            SendLootRelease(guid);
+            return;
+        }
+
         if (go->getLootState() == GO_READY || personal)
         {
-            uint32 lootid = go->GetGOInfo()->GetLootId();
+            uint32 lootid = timewalkingLootId ? timewalkingLootId : go->GetGOInfo()->GetLootId();
 
             //TODO: fix this big hack
             if ((go->GetEntry() == BG_AV_OBJECTID_MINE_N || go->GetEntry() == BG_AV_OBJECTID_MINE_S))
@@ -12018,7 +12028,7 @@ void Player::SendLoot(ObjectGuid guid, LootType loot_type, bool AoeLoot, uint8 p
                 {
                     TC_LOG_DEBUG("loot", "Player::SendLoot DungeonEncounter %i dungeonEncounterID %i", go->GetGOInfo()->chest.DungeonEncounter, lootPesonal->dungeonEncounterID);
 
-                    if (!lootPesonal->dungeonEncounterID) // This loot generate in Unit::GeneratePersonalLoot
+                    if (timewalkingLootId ? !lootPesonal->personal : !lootPesonal->dungeonEncounterID) // This loot generate in Unit::GeneratePersonalLoot
                     {
                         lootPesonal->clear();
                         lootPesonal->personal = true;
@@ -12028,6 +12038,8 @@ void Player::SendLoot(ObjectGuid guid, LootType loot_type, bool AoeLoot, uint8 p
                             lootPesonal->chance = plData->chance;
                             lootPesonal->isBoss = true;
                         }
+                        else if (timewalkingLootId)
+                            lootPesonal->isBoss = true;                 // a boss's roll, at the default chance
                         lootPesonal->FillLoot(lootid, LootTemplates_Gameobject, this, true, false, go);
 
                         uint32 mingold = go->GetGOInfo()->MinGold;

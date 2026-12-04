@@ -29,6 +29,7 @@
 #include "ChallengeMgr.h"
 #include "SpellAuraEffects.h"
 #include "DatabaseEnv.h"
+#include "Timewalking.h"
 
 static Rates const qualityToRate[] =
 {
@@ -798,6 +799,7 @@ void Loot::AddItem(LootStoreItem const & item, std::vector<uint32> const& bonusL
     if (item.type != LOOT_ITEM_TYPE_CURRENCY && (item.needs_quest || items.size() < MAX_NR_LOOT_ITEMS))
     {
         ItemTemplate const* pProto = sObjectMgr->GetItemTemplate(item.itemid);
+        uint32 timewarpedItemLevel = 0;
 
         if (!bonusListIDs.empty())
             generatedLoot.item.ItemBonus.BonusListIDs = bonusListIDs;
@@ -807,6 +809,14 @@ void Loot::AddItem(LootStoreItem const & item, std::vector<uint32> const& bonusL
             {
                 if (m_lootOwner)
                     generatedLoot.item.ItemBonus.BonusListIDs = sObjectMgr->GetItemBonusTree(generatedLoot.item.ItemID, 0, m_lootOwner->getLevel(), 0, 0, _needLevel);
+            }
+            // a timewalking raid's piece without Blizzard's own timewarped branch takes the raids' curve, as the
+            // Black Temple's do (bonus list 3625: level 110 and the raids' item level, "Timewarped")
+            else if (_DifficultyID == DIFFICULTY_TIMEWALKING_RAID && pProto && pProto->GetExpansion() < EXPANSION_LEGION
+                && (pProto->GetClass() == ITEM_CLASS_ARMOR || pProto->GetClass() == ITEM_CLASS_WEAPON)
+                && sDB2Manager.GetItemBonusTree(item.itemid, _itemContext, timewarpedItemLevel).empty())
+            {
+                generatedLoot.item.ItemBonus.BonusListIDs = { 3625 };
             }
             else if (!m_lootOwner)
             {
@@ -3727,6 +3737,9 @@ void LoadLootTemplates_Creature()
     for (LootIdSet::const_iterator itr = lootIdSetUsed.begin(); itr != lootIdSetUsed.end(); ++itr)
         lootIdSet.erase(*itr);
 
+    // the timewalking raids' loot is reached through the boss's entry
+    lootIdSet.erase(lootIdSet.lower_bound(Timewalking::RAID_LOOT_ENTRY_OFFSET), lootIdSet.end());
+
     // output error for any still listed (not referenced from appropriate table) ids
     LootTemplates_Creature.ReportUnusedIds(lootIdSet);
 
@@ -3814,6 +3827,9 @@ void LoadLootTemplates_Gameobject()
 
     for (LootIdSet::const_iterator itr = lootIdSetUsed.begin(); itr != lootIdSetUsed.end(); ++itr)
         lootIdSet.erase(*itr);
+
+    // the timewalking raids' chest loot is reached through the chest's entry
+    lootIdSet.erase(lootIdSet.lower_bound(Timewalking::RAID_LOOT_ENTRY_OFFSET), lootIdSet.end());
 
     // output error for any still listed (not referenced from appropriate table) ids
     LootTemplates_Gameobject.ReportUnusedIds(lootIdSet);

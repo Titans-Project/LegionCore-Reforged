@@ -41,6 +41,7 @@
 #include "ScriptMgr.h"
 #include "ScriptsData.h"
 #include "SpellMgr.h"
+#include "Timewalking.h"
 #include "Unit.h"
 #include "UpdateFieldFlags.h"
 #include "World.h"
@@ -3214,6 +3215,10 @@ bool GameObject::IsPersonal() const
         return true;
 
     if(GetGOInfo()->IsOploteChest())
+        return true;
+
+    // a boss chest of a timewalking raid hands out its timewalking loot to every player
+    if (IsInWorld() && GetMap()->GetLootDifficulty() == DIFFICULTY_TIMEWALKING_RAID && Timewalking::GetRaidChestLootId(GetEntry()))
         return true;
 
     return false;

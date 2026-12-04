@@ -2246,6 +2246,11 @@ namespace
     {
         entry->MinItemLevel = WantedItemLevel;
     }
+
+    void SetCurvePointValue(CurvePointEntry* entry)
+    {
+        entry->Pos.Y = float(WantedItemLevel);
+    }
 }
 
 uint32 DB2Manager::ApplyDungeonItemLevels()
@@ -2288,6 +2293,18 @@ void DB2Manager::LoadingExtraHotfixData()
 
     if (uint32 const rows = ApplyDungeonItemLevels())
         TC_LOG_INFO("server.loading", ">> Set %u dungeon item level selector(s) to the open tier", rows);
+
+    // Timewalking loot at level 110 follows the open tier, as on retail: the last point of the curves the
+    // timewarped items scale on, 4242 and 4246 for the dungeons, 4244 for the raids. The client reads the
+    // same points, so the Adventure Guide shows what drops.
+    {
+        uint32 const patch = sWorld->getIntConfig(CONFIG_LEGION_ENABLED_PATCH);
+        DB2HotfixGenerator<CurvePointEntry> curveHotfixes(sCurvePointStore);
+        WantedItemLevel = patch >= PATCH_7_3 ? 880 : patch == PATCH_7_2_5 ? 850 : patch == PATCH_7_2 ? 830 : 820;
+        curveHotfixes.ApplyHotfix({ 16579, 16655 }, &SetCurvePointValue, true);
+        WantedItemLevel = patch >= PATCH_7_3 ? 930 : 900;
+        curveHotfixes.ApplyHotfix(16617, &SetCurvePointValue, true);
+    }
 
     // Mythic+ dungeons of a later patch leave the client's challenge list: a record the server no longer holds
     // reaches the client as a deletion. The open ones are announced too, for a client that saw another patch.

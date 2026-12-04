@@ -1366,6 +1366,10 @@ SpellEffectInfo const* SpellInfo::GetEffect(uint8 effect, uint8 difficulty) cons
     if (difficulty)
     {
         // check alternative diff for get data
+        // a timewalking raid plays as the 10 player normal mode, the 25 player one of a raid that had no other, or
+        // the normal mode of a flexible raid
+        if (!(EffectDifficultyMask[effect] & (SI64LIT(1) << difficulty)) && difficulty == DIFFICULTY_TIMEWALKING_RAID)
+            difficulty = (EffectDifficultyMask[effect] & (SI64LIT(1) << DIFFICULTY_10_N)) ? DIFFICULTY_10_N : (EffectDifficultyMask[effect] & (SI64LIT(1) << DIFFICULTY_25_N)) ? DIFFICULTY_25_N : DIFFICULTY_NORMAL_RAID;
         if (!(EffectDifficultyMask[effect] & (SI64LIT(1) << difficulty)) && difficulty == DIFFICULTY_MYTHIC_KEYSTONE)
             difficulty = DIFFICULTY_MYTHIC_DUNGEON;
         if (!(EffectDifficultyMask[effect] & (SI64LIT(1) << difficulty)) && difficulty == DIFFICULTY_MYTHIC_DUNGEON)
@@ -3920,6 +3924,10 @@ float SpellInfo::CalcProcPPM(Unit* caster, int32 itemLevel) const
 SpellMiscData* SpellInfo::GetMisc(uint8 difficulty) const
 {
     // check alternative diff for get data
+    // a timewalking raid plays as the 10 player normal mode, the 25 player one of a raid that had no other, or
+    // the normal mode of a flexible raid
+    if (!(MiscDifficultyMask & (SI64LIT(1) << difficulty)) && difficulty == DIFFICULTY_TIMEWALKING_RAID)
+        difficulty = (MiscDifficultyMask & (SI64LIT(1) << DIFFICULTY_10_N)) ? DIFFICULTY_10_N : (MiscDifficultyMask & (SI64LIT(1) << DIFFICULTY_25_N)) ? DIFFICULTY_25_N : DIFFICULTY_NORMAL_RAID;
     if (!(MiscDifficultyMask & (SI64LIT(1) << difficulty)) && difficulty == DIFFICULTY_MYTHIC_KEYSTONE)
         difficulty = DIFFICULTY_MYTHIC_DUNGEON;
     if (!(MiscDifficultyMask & (SI64LIT(1) << difficulty)) && difficulty == DIFFICULTY_MYTHIC_DUNGEON)
@@ -3938,6 +3946,10 @@ SpellMiscData* SpellInfo::GetMisc(uint8 difficulty) const
 SpellInfo::SpellAuraOptions* SpellInfo::GetAuraOptions(uint8 difficulty) const
 {
     // check alternative diff for get data
+    // a timewalking raid plays as the 10 player normal mode, the 25 player one of a raid that had no other, or
+    // the normal mode of a flexible raid
+    if (!(AuraOptionsDifficultyMask & (SI64LIT(1) << difficulty)) && difficulty == DIFFICULTY_TIMEWALKING_RAID)
+        difficulty = (AuraOptionsDifficultyMask & (SI64LIT(1) << DIFFICULTY_10_N)) ? DIFFICULTY_10_N : (AuraOptionsDifficultyMask & (SI64LIT(1) << DIFFICULTY_25_N)) ? DIFFICULTY_25_N : DIFFICULTY_NORMAL_RAID;
     if (!(AuraOptionsDifficultyMask & (SI64LIT(1) << difficulty)) && difficulty == DIFFICULTY_MYTHIC_KEYSTONE)
         difficulty = DIFFICULTY_MYTHIC_DUNGEON;
     if (!(AuraOptionsDifficultyMask & (SI64LIT(1) << difficulty)) && difficulty == DIFFICULTY_MYTHIC_DUNGEON)

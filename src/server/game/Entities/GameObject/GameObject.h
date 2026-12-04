@@ -1,20 +1,16 @@
-/*
- * Copyright (C) 2008-2012 TrinityCore <http://www.trinitycore.org/>
- * Copyright (C) 2005-2009 MaNGOS <http://getmangos.com/>
- *
- * This program is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation; either version 2 of the License, or (at your
- * option) any later version.
- *
- * This program is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
- * more details.
- *
- * You should have received a copy of the GNU General Public License along
- * with this program. If not, see <http://www.gnu.org/licenses/>.
- */
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///   Copyright 2008-2012 TrinityCore    ///
+///   <http://www.trinitycore.org/>      ///
+///   Copyright 2005-2009 MaNGOS         ///
+///   <http://getmangos.com/>            ///
+///                                      ///
+////////////////////////////////////////////
 
 #ifndef GAMEOBJECT_H
 #define GAMEOBJECT_H
@@ -193,6 +189,8 @@ class TC_GAME_API GameObject : public WorldObject, public GridObject<GameObject>
 
         void AddToSkillupList(ObjectGuid const& PlayerGuidLow);
         bool IsInSkillupList(ObjectGuid const& playerGuid) const;
+        // false when the player already rolled his loot of this timewalking boss chest
+        bool AddTimewalkingLooter(ObjectGuid const& playerGuid) { return m_timewalkingLooters.insert(playerGuid).second; }
         void ClearSkillupList();
 
         void AddUniqueUse(Player* player);
@@ -327,6 +325,8 @@ class TC_GAME_API GameObject : public WorldObject, public GridObject<GameObject>
         GOState     m_prevGoState;                          // What state to set whenever resetting
 
         GuidSet m_SkillupList;
+        // players who rolled their own loot of this boss chest in a timewalking raid
+        GuidSet m_timewalkingLooters;
 
         ObjectGuid m_ritualOwnerGUID;                       // used for GAMEOBJECT_TYPE_RITUAL where GO is not summoned (no owner); a guid, the player may log out meanwhile
         GuidSet m_unique_users;

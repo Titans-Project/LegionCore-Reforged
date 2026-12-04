@@ -26,6 +26,7 @@ void AddSC_harvest_festival();
 void AddSC_day_of_the_dead();
 void AddSC_pilgrims_bounty();
 void AddSC_wow_anniversary();
+void AddSC_timewalking();
 
 void AddHolidaysScripts()
 {
@@ -49,5 +50,6 @@ void AddHolidaysScripts()
     AddSC_day_of_the_dead();
     AddSC_pilgrims_bounty();
     AddSC_wow_anniversary();
+    AddSC_timewalking();
     // Coren Direbrew (boss_coren_direbrew.cpp) is not bound in the database yet: registered once Brewfest is tested
 }

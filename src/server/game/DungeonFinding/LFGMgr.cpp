@@ -13,6 +13,7 @@
 #include "Common.h"
 #include "SharedDefines.h"
 #include "DisableMgr.h"
+#include "Timewalking.h"
 #include "ObjectMgr.h"
 #include "SocialMgr.h"
 #include "LFGMgr.h"
@@ -858,6 +859,10 @@ void LFGMgr::JoinLfg(Player* player, uint8 requestedRoles, LfgDungeonSet& reques
 
                 if (hasGroup && entry->dbc->GetMaxGroupSize() < groupSize)
                     joinData.result = LFG_JOIN_TOO_MUCH_MEMBERS;
+
+                // a timewalking raid takes a premade group of 10 to 30 (Vormu), never a player alone
+                if (Timewalking::IsRaidQueue(entry->id) && (!hasGroup || groupSize < Timewalking::PREMADE_RAID_MIN_PLAYERS))
+                    joinData.result = LFG_JOIN_TOO_FEW_MEMBERS;
             }
 
             if (rDungeonId)
@@ -2311,6 +2316,9 @@ LfgLockMap LFGMgr::GetLockedDungeons(ObjectGuid guid)
             lockData.status = LFG_LOCKSTATUS_RAID_LOCKED;
         else if (DisableMgr::IsDisabledFor(DISABLE_TYPE_LFG, dungeon->id, player) || DisableMgr::IsMapDisabledFor(dungeon->map, Difficulty(dungeon->difficulty)))
             lockData.status = LFG_LOCKSTATUS_TEMPORARILY_DISABLED;
+        // closed by the settings all week, whatever the level: the client tells it from "not this week"
+        else if (Timewalking::IsQueueClosed(dungeon->id))
+            lockData.status = LFG_LOCKSTATUS_TEMPORARILY_DISABLED;
         else if (dungeon->minlevel > level)
             lockData.status = LFG_LOCKSTATUS_TOO_LOW_LEVEL;
         // 0x800 marks the scenarios a quest sends the player into (Defense of Karabor, Thunder Forge...): the quest gates them, not the level cap
@@ -3140,6 +3148,10 @@ bool LFGMgr::IsSeasonActive(uint32 dungeonId)
         default:
             break;
     }
+
+    // the timewalking raids: their expansion's week, if the settings open them
+    if (Timewalking::IsRaidQueue(dungeonId))
+        return Timewalking::IsRaidQueueActive(dungeonId);
     return false;
 }
 
@@ -3239,6 +3251,10 @@ void LfgRoleData::Init(LFGDungeonData const* data)
     tanksNeeded = data->dbc->CountTank;
     healerNeeded = data->dbc->CountHealer;
     dpsNeeded = data->dbc->CountDamage;
+
+    // a premade group's timewalking raid only has damage slots in the client data: its tanks and healers keep their role
+    if (data->dbc->Substruct == LFG_QUEUE_TIMEWALK_RAID)
+        tanksNeeded = healerNeeded = dpsNeeded = uint8(data->dbc->GetMaxGroupSize());
 
     minTanksNeeded = data->dbc->MinCountTank;
     minHealerNeeded = data->dbc->MinCountHealer;

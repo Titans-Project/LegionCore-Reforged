@@ -278,6 +278,10 @@ class boss_algalon_the_observer : public CreatureScript
                 me->SetPhaseMask(65519, true);
                 _fedOnTears = true;
                 instance = creature->GetInstanceScript();
+
+                // not part of Ulduar's timewalking raid, as at Blizzard
+                if (me->GetMap()->GetDifficultyID() == DIFFICULTY_TIMEWALKING_RAID)
+                    me->DespawnOrUnsummon();
             }
             InstanceScript * instance;
 
@@ -873,11 +877,18 @@ class go_celestial_planetarium_access : public GameObjectScript
             {
             }
 
+            // Algalon is not part of timewalking Ulduar: the console stays out of reach
+            void Reset() override
+            {
+                if (go->GetMap()->GetDifficultyID() == DIFFICULTY_TIMEWALKING_RAID)
+                    go->SetFlag(GAMEOBJECT_FIELD_FLAGS, GO_FLAG_NOT_SELECTABLE);
+            }
+
             bool GossipUse(Player* player) override { return GossipUseAsHello(player); }
 
             bool GossipHello(Player* player, bool isUse) override
             {
-                if (!isUse)
+                if (!isUse || go->GetMap()->GetDifficultyID() == DIFFICULTY_TIMEWALKING_RAID)
                     return true;
 
                 // Start Algalon event

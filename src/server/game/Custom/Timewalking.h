@@ -1,23 +1,23 @@
-/*
- * This program is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation; either version 2 of the License, or (at your
- * option) any later version.
- *
- * This program is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
- * more details.
- *
- * You should have received a copy of the GNU General Public License along
- * with this program. If not, see <http://www.gnu.org/licenses/>.
- */
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///   Copyright 2008-2012 TrinityCore    ///
+///   <http://www.trinitycore.org/>      ///
+///   Copyright 2005-2009 MaNGOS         ///
+///   <http://getmangos.com/>            ///
+///                                      ///
+////////////////////////////////////////////
 
 #ifndef TIMEWALKING_H
 #define TIMEWALKING_H
 
 #include "Define.h"
 #include <ctime>
+#include <vector>
 
 class Player;
 
@@ -27,8 +27,35 @@ class Player;
 namespace Timewalking
 {
     uint32 GetIntervalWeeks();
-    // a quest of a timewalking week may be offered: the raid ones never are
+
+    // The raids of retail 7.3.5, the Black Temple (from 7.2.5) and Ulduar (from 7.3.5), during their expansion's
+    // week (Timewalking.Raids.Enable). They are only entered through Vormu, as at Blizzard: the leader of a premade
+    // group of 10 to 30 signs it up for the week's raid.
+    bool AreRaidsOpen();
+    uint32 const PREMADE_RAID_MIN_PLAYERS = 10;
+    bool IsRaidQueue(uint32 lfgDungeonId);
+    // a raid queue the settings keep closed all week long
+    bool IsQueueClosed(uint32 lfgDungeonId);
+    // open now: its expansion's week runs and the settings open it
+    bool IsRaidQueueActive(uint32 lfgDungeonId);
+    // Vormu's gossip options of the week (BroadcastText) and her greeting (npc_text)
+    struct RaidQueue
+    {
+        uint32 LfgDungeonId;
+        uint32 OptionBroadcastTextId;
+    };
+    std::vector<RaidQueue> GetActiveRaidQueues();
+    uint32 GetVormuGreeting();
+    // a quest of a timewalking week may be offered: a raid's weekly quest waits for its raid
     bool IsQuestOpen(uint32 questId);
+
+    // A timewalking raid boss has its own loot, the timewarped pieces without the tier tokens of its normal mode,
+    // under its entry shifted by this offset; a boss chest the same, under its gameobject entry.
+    uint32 const RAID_LOOT_ENTRY_OFFSET = 10000000;
+    uint32 GetRaidLootId(uint32 creatureEntry, uint32 lootId);
+    uint32 GetLootCarrier(uint32 creatureEntry);
+    // 0 when the chest has none
+    uint32 GetRaidChestLootId(uint32 gameObjectEntry);
 
     // rotation slot of a timewalking holiday, -1 for any other holiday
     int32 GetSlot(uint32 holidayId);
