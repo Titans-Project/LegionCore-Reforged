@@ -82,7 +82,7 @@ Legionfall.MageTower.AlwaysBuilt = 0
 #    Timewalking.Interval
 #        One Timewalking week every N weeks, the expansions taking turns in release order. A week
 #        starts at the weekly reset (WeeklyReset.Day / .Hour).
-#        Default: 1 (every week)
+#        Default: 3 (about the retail rhythm)
 #
 #    Timewalking.Raids.Enable
 #        Timewalking raids, as on retail 7.3.5: the Black Temple during The Burning Crusade week and Ulduar during the Wrath of the Lich King week, the Black Temple from 7.2.5, Ulduar from 7.3.5 (Game.Patch).
@@ -91,7 +91,7 @@ Legionfall.MageTower.AlwaysBuilt = 0
 #        Default: 1
 
 Timewalking.Enable = 1
-Timewalking.Interval = 1
+Timewalking.Interval = 3
 Timewalking.Raids.Enable = 1
 
 #

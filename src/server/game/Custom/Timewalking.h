@@ -23,7 +23,7 @@ class Player;
 
 // Timewalking weeks come one expansion after the other in release order (The Burning Crusade, Wrath of
 // the Lich King, Cataclysm, Mists of Pandaria), so the same one never comes twice in a row: one every
-// Timewalking.Interval weeks, every week by default, whatever the content tier.
+// Timewalking.Interval weeks, every three weeks by default, whatever the content tier.
 namespace Timewalking
 {
     uint32 GetIntervalWeeks();

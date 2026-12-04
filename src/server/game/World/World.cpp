@@ -1573,7 +1573,7 @@ void World::LoadConfigSettings(bool reload)
 
     m_bool_configs[CONFIG_TIMEWALKING_ENABLE] = sConfigMgr->GetBoolDefault("Timewalking.Enable", true);
     m_bool_configs[CONFIG_TIMEWALKING_RAIDS] = sConfigMgr->GetBoolDefault("Timewalking.Raids.Enable", true);
-    m_int_configs[CONFIG_TIMEWALKING_INTERVAL] = sConfigMgr->GetIntDefault("Timewalking.Interval", 1);
+    m_int_configs[CONFIG_TIMEWALKING_INTERVAL] = sConfigMgr->GetIntDefault("Timewalking.Interval", 3);
     m_int_configs[CONFIG_GNOMEREGAN_RUN_MONTHS] = std::min<uint32>(std::max<uint32>(sConfigMgr->GetIntDefault("Custom.GnomereganRun.Months", 12), 1), 12);
     m_int_configs[CONFIG_GNOMEREGAN_RUN_DAYS] = std::min<uint32>(std::max<uint32>(sConfigMgr->GetIntDefault("Custom.GnomereganRun.Days", 1), 1), 28);
     m_int_configs[CONFIG_LEGIONFALL_CONTRIBUTIONS_REQUIRED] = sConfigMgr->GetIntDefault("Legionfall.ContributionsRequired", 200);
