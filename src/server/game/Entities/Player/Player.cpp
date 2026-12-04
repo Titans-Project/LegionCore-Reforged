@@ -9920,6 +9920,15 @@ void Player::ModifyCurrency(uint32 id, int32 count, bool sendInChat/* = false*/,
 
     if (id == 1508 || id == 1533)
     {
+        // the data holds the 7.3.5 amounts, six times the earlier ones; the rate scales the earlier ones
+        if (id == 1533 && count > 0 && !ignoreMultipliers)
+        {
+            float const rate = sWorld->getRate(RATE_WAKENING_ESSENCE);
+            if (rate <= 0.0f)
+                return;
+            count = std::max<int32>(1, int32(count * rate / 6.0f + 0.5f));
+        }
+
         // if patch 7.3+ is not enabled we convert Wakening Essence and Veiled Argunite to gold
         if (count > 0 && sWorld->getIntConfig(CONFIG_LEGION_ENABLED_PATCH) < PATCH_7_3)
         {
@@ -19636,6 +19645,10 @@ void Player::RewardQuest(Quest const* quest, uint32 reward, Object* questGiver, 
         {
             if (uint32 currencyId = quest->RewardCurrencyId[i])
             {
+                // the first random battleground win of the day awards Wakening Essences since 7.3.5
+                if (currencyId == 1533 && (quest_id == 41710 || quest_id == 41711) && sWorld->getIntConfig(CONFIG_LEGION_ENABLED_PATCH) < PATCH_7_3_5)
+                    continue;
+
                 if (uint32 countCurrency = quest->RewardCurrencyCount[i])
                 {
                     countCurrency *= sDB2Manager.GetCurrencyPrecision(currencyId);
@@ -28991,7 +29004,7 @@ bool Player::BuyItemFromVendorSlot(ObjectGuid vendorguid, uint32 vendorslot, uin
     }
 
     // the list hides what the conditions refuse; a forged slot must not buy it anyway
-    if (!isGameMaster() && (!sConditionMgr->IsObjectMeetToConditions(this, creature, sConditionMgr->GetConditionsForNpcVendorEvent(creature->GetEntry(), item))
+    if (!isGameMaster() && (!sWorld->IsVendorItemOpen(item) || !sConditionMgr->IsObjectMeetToConditions(this, creature, sConditionMgr->GetConditionsForNpcVendorEvent(creature->GetEntry(), item))
         || !sConditionMgr->IsObjectMeetToConditions(this, creature, sConditionMgr->GetConditionsForNotGroupedEntry(CONDITION_SOURCE_TYPE_NPC_VENDOR, item))))
     {
         SendBuyError(BUY_ERR_CANT_FIND_ITEM, creature, item);

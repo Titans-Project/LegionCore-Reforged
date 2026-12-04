@@ -608,6 +608,7 @@ enum Rates
     RATE_DURABILITY_LOSS_BLOCK,
     RATE_MOVESPEED,
     RATE_ONLINE,
+    RATE_WAKENING_ESSENCE,
     MAX_RATES
 };
 
@@ -849,6 +850,7 @@ class TC_GAME_API World
         float getFloatConfig(WorldFloatConfigs index) const;
         void setIntConfig(WorldIntConfigs index, uint32 value);
         uint32 getIntConfig(WorldIntConfigs index) const;
+        bool IsVendorItemOpen(uint32 itemId) const;
 
         void setWorldState(uint32 index, uint32 value);
         uint32 getWorldState(uint32 index) const;

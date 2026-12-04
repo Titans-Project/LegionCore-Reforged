@@ -603,6 +603,9 @@ void WorldSession::SendListInventory(ObjectGuid const& vendorGuid)
                 if (leftInStock == 0)
                     continue;
 
+                if (!sWorld->IsVendorItemOpen(vendorItem->item))
+                    continue;
+
                 ConditionList const& conditions = sConditionMgr->GetConditionsForNpcVendorEvent(vendor->GetEntry(), vendorItem->item);
                 if (!sConditionMgr->IsObjectMeetToConditions(player, vendor, conditions))
                     continue;

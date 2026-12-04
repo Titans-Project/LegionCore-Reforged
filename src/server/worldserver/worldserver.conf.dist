@@ -1405,6 +1405,14 @@ Rate.Drop.Item.Referenced       = 1
 Rate.Drop.Money                 = 1
 
 #
+#    Rate.WakeningEssence
+#        Wakening Essence gain multiplier (loot, quests, caches), applied to the amounts from before 7.3.5.
+#        Patch 7.3.5 multiplied them by 6: 6 gives the retail 7.3.5 amounts, 0 turns the gains off.
+#        Default: 1
+
+Rate.WakeningEssence            = 1
+
+#
 #    Rate.Drop.Item.ReferencedAmount
 #        Multiplier for the amount of referenced loot.
 #        Default: 1

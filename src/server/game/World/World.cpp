@@ -557,6 +557,7 @@ void World::LoadConfigSettings(bool reload)
     rate_values[RATE_DROP_CURRENCY]        =  sConfigMgr->GetFloatDefault("Rate.Drop.Currency", 1.0f);
     rate_values[RATE_DROP_CURRENCY_AMOUNT] =  sConfigMgr->GetFloatDefault("Rate.Drop.Currency.Amount", 1.0f);
     rate_values[RATE_DROP_MONEY]    = sConfigMgr->GetFloatDefault("Rate.Drop.Money", 1.0f);
+    rate_values[RATE_WAKENING_ESSENCE] = sConfigMgr->GetFloatDefault("Rate.WakeningEssence", 1.0f);
     rate_values[RATE_DROP_ZONE_LOOT]    = sConfigMgr->GetFloatDefault("Rate.Drop.Zone.Loot", 1.0f);
     
     // XP Rates
@@ -3477,6 +3478,17 @@ void World::setIntConfig(WorldIntConfigs index, uint32 value)
 uint32 World::getIntConfig(WorldIntConfigs index) const
 {
     return index < INT_CONFIG_VALUE_COUNT ? m_int_configs[index] : 0;
+}
+
+// Vendor items that came with a later patch than their vendor
+bool World::IsVendorItemOpen(uint32 itemId) const
+{
+    switch (itemId)
+    {
+        case 154879: return getIntConfig(CONFIG_LEGION_ENABLED_PATCH) >= PATCH_7_3;     // Awoken Titan Essence (7.3.2)
+        case 157796: return getIntConfig(CONFIG_LEGION_ENABLED_PATCH) >= PATCH_7_3_5;   // Purified Titan Essence
+        default:     return true;
+    }
 }
 
 // This handles the issued and queued CLI commands
