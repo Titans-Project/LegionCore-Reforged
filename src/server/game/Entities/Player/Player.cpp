@@ -19890,6 +19890,12 @@ void Player::RewardQuest(Quest const* quest, uint32 reward, Object* questGiver, 
     MarkGarrisonCampaignWeek(quest_id);
     MarkGarrisonInvasion(quest_id);
 
+    // A Hero's Weapon opens the third relic slot of the artifact in hand
+    if (quest_id == GetQuestForUnLockThirdSocket())
+        if (Item* artifact = GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND))
+            if (artifact->GetTemplate()->GetArtifactID())
+                UnLockThirdSocketIfNeed(artifact);
+
     // Must come after the insert in m_RewardedQuests because of spell_area check
     RemoveActiveQuest(quest_id);
 
@@ -37592,9 +37598,9 @@ void Player::UnLockThirdSocketIfNeed(Item* item)
     if (!unlock)
         return;
 
+    // The third relic slot opens with A Hero's Weapon, the last quest of the class hall campaign, from the
+    // Legion launch on: the 7.3.5 data (PlayerCondition 42709) only asks for level 110.
     uint32 bonusID = unlock->ItemBonusListID;
-    uint32 questID = GetQuestForUnLockThirdSocket();
-
 
     if (item->GetTotalPurchasedArtifactPowers() > 35 && !item->GetModifier(ITEM_MODIFIER_ARTIFACT_TIER) && sWorld->getBoolConfig(CONFIG_ARTIFACT_TIER_ENABLE))
     {
@@ -37639,10 +37645,12 @@ void Player::UnLockThirdSocketIfNeed(Item* item)
         if (bonusListID == bonusID)
             return;
 
-    unlock = sDB2Manager.GetArtifactUnlock(item->GetTemplate()->GetArtifactID());
-    if (unlock)
-        if (sConditionMgr->IsPlayerMeetingCondition(this, unlock->PlayerConditionID))
+    if (uint32 const questId = GetQuestForUnLockThirdSocket())
+        if (GetQuestRewardStatus(questId))
+        {
             item->AddBonuses(bonusID);
+            item->SetState(ITEM_CHANGED, this);
+        }
 }
 
 void Player::ChaeckSeamlessTeleport(uint32 newZoneOrArea, bool isArea)
