@@ -2018,7 +2018,8 @@ public:
             && !sDB2Manager.GetItemBonusTree(itemId, 0, treeItemLevel).empty())
             context = 0;
 
-        std::vector<uint32> bonusListIDs = sObjectMgr->GetItemBonusTree(itemId, context, player->getLevel());
+        // the item as it drops, without the drop's own rolls (warforged, tertiary stat, socket): a command gives the same item every time
+        std::vector<uint32> bonusListIDs = sObjectMgr->GetItemBonusTree(itemId, context, player->getLevel(), 0, 0, 0, true);
 
         // item level bonuses add up: one on top of the item's own makes an item no player can get (a 7.3.5 legendary
         // given its 1000 twice over reaches 1090, and its required level falls with it)
@@ -2034,6 +2035,19 @@ public:
         {
             return std::any_of(bonusListIDs.begin(), bonusListIDs.end(), changesItemLevel);
         };
+
+        // a level scaling (the timewarped curves: 3623 for the dungeons, 3625 for the raids) is one per item: the
+        // link's, taken where the item drops, replaces the tree's instead of adding a second "Timewarped" one
+        auto changesScaling = [](uint32 bonusListId)
+        {
+            if (DB2Manager::ItemBonusList const* bonuses = sDB2Manager.GetItemBonusList(bonusListId))
+                for (ItemBonusEntry const* entry : *bonuses)
+                    if (entry->Type == ITEM_BONUS_SCALING_STAT_DISTRIBUTION || entry->Type == ITEM_BONUS_SCALING_STAT_DISTRIBUTION_FIXED)
+                        return true;
+            return false;
+        };
+        if (std::any_of(linkBonusListIDs.begin(), linkBonusListIDs.end(), changesScaling))
+            bonusListIDs.erase(std::remove_if(bonusListIDs.begin(), bonusListIDs.end(), changesScaling), bonusListIDs.end());
 
         // the link's own item level stays out when the item already has one: the item tree is what follows the
         // difficulty the link was taken at
@@ -2051,6 +2065,8 @@ public:
                 uint32 const bonusId = atol(token);
                 if (changesItemLevel(bonusId))
                     bonusListIDs.erase(std::remove_if(bonusListIDs.begin(), bonusListIDs.end(), changesItemLevel), bonusListIDs.end());
+                if (changesScaling(bonusId))
+                    bonusListIDs.erase(std::remove_if(bonusListIDs.begin(), bonusListIDs.end(), changesScaling), bonusListIDs.end());
                 bonusListIDs.push_back(bonusId);
             }
         }
