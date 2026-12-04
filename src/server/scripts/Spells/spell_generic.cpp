@@ -8135,6 +8135,42 @@ class spell_gen_touch_of_elune : public AuraScript
     }
 };
 
+// 228350 - Pathfinder (Broken Isles Pathfinder, Part One): the ground mount bonus only counts on the Broken Isles
+enum BrokenIslesPathfinder
+{
+    SPELL_BROKEN_ISLES_PATHFINDER = 228350,
+};
+
+class spell_gen_broken_isles_pathfinder : public AuraScript
+{
+    PrepareAuraScript(spell_gen_broken_isles_pathfinder);
+
+    void CalculateAmount(AuraEffect const* /*aurEff*/, float& amount, bool& canBeRecalculated)
+    {
+        canBeRecalculated = true;
+        if (Unit* owner = GetUnitOwner())
+            if (owner->GetMapId() != MAP_BROKEN_ISLANDS)
+                amount = 0.0f;
+    }
+
+    void Register() override
+    {
+        DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_gen_broken_isles_pathfinder::CalculateAmount, EFFECT_0, SPELL_AURA_MOD_MOUNTED_SPEED_NOT_STACK);
+    }
+};
+
+class player_broken_isles_pathfinder : public PlayerScript
+{
+public:
+    player_broken_isles_pathfinder() : PlayerScript("player_broken_isles_pathfinder") { }
+
+    void OnMapChanged(Player* player) override
+    {
+        if (AuraEffect* effect = player->GetAuraEffect(SPELL_BROKEN_ISLES_PATHFINDER, EFFECT_0))
+            effect->RecalculateAmount();
+    }
+};
+
 void AddSC_generic_spell_scripts()
 {
 //    new spell_gen_protect();
@@ -8316,4 +8352,6 @@ void AddSC_generic_spell_scripts()
     RegisterAuraScript(spell_legion_food_table);
     RegisterAuraScript(spell_legion_hearty_feast);
     RegisterSpellScript(spell_iron_demolisher_cannon_blast);
+    RegisterAuraScript(spell_gen_broken_isles_pathfinder);
+    new player_broken_isles_pathfinder();
 }
