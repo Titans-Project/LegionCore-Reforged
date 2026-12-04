@@ -1545,28 +1545,22 @@ void World::LoadConfigSettings(bool reload)
     // ---------------------------------------------------------------------------------------
     // Legion content tiers. Each patch is its own tier: it drives the open content, the
     // legendaries, obliterum, and the loot item level per difficulty.
-    // Item levels are each patch's original ones, before the catch-up raises Blizzard
-    // applied at the end of the expansion (see Custom.ItemLevel.Catchup.Enable).
+    // Item levels are retail's at the time of each patch.
     // ---------------------------------------------------------------------------------------
-    m_int_configs[CONFIG_LEGION_ENABLED_PATCH] = sConfigMgr->GetIntDefault("Game.Patch", PATCH_7_3);
+    m_int_configs[CONFIG_LEGION_ENABLED_PATCH] = sConfigMgr->GetIntDefault("Game.Patch", PATCH_7_3_5);
 
-    // Mythic+ difficulty per key level, retail's of each time: 8% at the Legion launch, 10% from 7.2.5 (tier 7.2 here);
-    // above +15 the same, no key there gives better loot
-    m_int_configs[CONFIG_CHALLENGE_BASE_KEY_SCALING] = sConfigMgr->GetIntDefault("Challenge.BaseKeyScaling",
-        m_int_configs[CONFIG_LEGION_ENABLED_PATCH] >= PATCH_7_2 ? 10 : 8);
-    m_int_configs[CONFIG_CHALLENGE_HIGH_KEY_SCALING] = sConfigMgr->GetIntDefault("Challenge.HighKeyScaling",
-        m_int_configs[CONFIG_CHALLENGE_BASE_KEY_SCALING]);
 
-    // World quest pieces follow the open tier: the average item level taken into account stops at this value,
-    // the reward adding its bonus (+5): 840 with 7.0, then 845, 850, 855 and 860 with 7.3.
+    // World quest and emissary pieces, retail's at each tier: the average item level taken into account stops at
+    // this value, the reward adding its bonus (+5): 840 with 7.0, 845 with 7.1 and 7.1.5, 860 with 7.2, 895 with 7.3.
     {
-        uint32 worldQuestCap = 855;
+        uint32 worldQuestCap = 890;
         switch (m_int_configs[CONFIG_LEGION_ENABLED_PATCH])
         {
             case PATCH_7_0:   worldQuestCap = 835; break;
-            case PATCH_7_1:   worldQuestCap = 840; break;
-            case PATCH_7_1_5: worldQuestCap = 845; break;
-            case PATCH_7_2:   worldQuestCap = 850; break;
+            case PATCH_7_1:
+            case PATCH_7_1_5: worldQuestCap = 840; break;
+            case PATCH_7_2:
+            case PATCH_7_2_5: worldQuestCap = 855; break;
             default: break;
         }
         m_int_configs[CONFIG_WORLD_QUEST_ITEMLEVEL_CAP] = worldQuestCap;
@@ -1575,14 +1569,6 @@ void World::LoadConfigSettings(bool reload)
     // prestige ranks 15 to 25 came with 7.2
     m_int_configs[CONFIG_MAX_PRESTIGE_LEVEL] = m_int_configs[CONFIG_LEGION_ENABLED_PATCH] >= PATCH_7_2 ? 25 : 14;
 
-    m_bool_configs[CONFIG_ITEMLEVEL_CATCHUP_ENABLE] = sConfigMgr->GetBoolDefault("Custom.ItemLevel.Catchup.Enable", false);
-    m_int_configs[CONFIG_ITEMLEVEL_DUNGEON_TIER] = sConfigMgr->GetIntDefault("Custom.ItemLevel.DungeonTier", 0);
-    if (m_int_configs[CONFIG_ITEMLEVEL_DUNGEON_TIER] > PATCH_7_3)
-    {
-        TC_LOG_ERROR("server.loading", "Custom.ItemLevel.DungeonTier (%u) must be in the range 0..%u. Set to 0.",
-            m_int_configs[CONFIG_ITEMLEVEL_DUNGEON_TIER], uint32(PATCH_7_3));
-        m_int_configs[CONFIG_ITEMLEVEL_DUNGEON_TIER] = 0;
-    }
     m_bool_configs[CONFIG_TIMEWALKING_ENABLE] = sConfigMgr->GetBoolDefault("Timewalking.Enable", true);
     m_int_configs[CONFIG_TIMEWALKING_INTERVAL] = sConfigMgr->GetIntDefault("Timewalking.Interval", 1);
     m_int_configs[CONFIG_GNOMEREGAN_RUN_MONTHS] = std::min<uint32>(std::max<uint32>(sConfigMgr->GetIntDefault("Custom.GnomereganRun.Months", 12), 1), 12);
@@ -1655,41 +1641,22 @@ void World::LoadConfigSettings(bool reload)
 
     }
 
-    // -----------------------------------------------------------------------------------
-    // Dungeon and Mythic+ item level: FROZEN at the 7.0 values, whatever the active
-    // content tier. Server design choice: dungeons stay a permanent on-ramp, and only
-    // raids move gear forward from one tier to the next. Raids do keep their per-tier
-    // values (see above). Each value can still be overridden in worldserver.conf.
-    // -----------------------------------------------------------------------------------
-    m_int_configs[CONFIG_ITEMLEVEL_DUNGEON_NORMAL] = sConfigMgr->GetIntDefault("ItemLevel.Dungeon.Normal", 805);
-    m_int_configs[CONFIG_ITEMLEVEL_DUNGEON_HEROIC] = sConfigMgr->GetIntDefault("ItemLevel.Dungeon.Heroic", 825);
-    // the mythic takes one step with 7.2, then stays: the normal and heroic never move
-    m_int_configs[CONFIG_ITEMLEVEL_DUNGEON_MYTHIC] = sConfigMgr->GetIntDefault("ItemLevel.Dungeon.Mythic", m_int_configs[CONFIG_LEGION_ENABLED_PATCH] >= PATCH_7_2 ? 845 : 840);
-    m_int_configs[CONFIG_ITEMLEVEL_MYTHICPLUS_BASE] = sConfigMgr->GetIntDefault("ItemLevel.MythicPlus.Base", 840);
-
-    // Mythic+ caps, all drawn from one value so that a raid opening step needs one line in
-    // worldserver.conf:
-    //   - end-of-run loot: the HEROIC raid of the open tier;
-    //   - weekly chest:    five more, never up to the mythic raid, which stays ahead;
-    //   - loot key:        the one reaching the cap; as on retail, keys can go higher with no
-    //                      practical limit (255, what a key level can hold), harder for the same loot.
+    // Legion dungeon item levels (normal / heroic / mythic), retail's at each tier; Mythic+ follows ChallengeMgr's tables
     {
-        uint32 mythicPlusCap = 865;   // Emerald Nightmare heroic
+        uint32 normal = 805, heroic = 825, mythic = 840;                                // 7.0 to 7.1.5
         switch (m_int_configs[CONFIG_LEGION_ENABLED_PATCH])
         {
-            case PATCH_7_1:   mythicPlusCap = 875; break;   // Trial of Valor heroic
-            case PATCH_7_1_5: mythicPlusCap = 890; break;   // The Nighthold heroic
-            case PATCH_7_2:   mythicPlusCap = 915; break;   // Tomb of Sargeras heroic
-            case PATCH_7_3:   mythicPlusCap = 945; break;   // Antorus heroic
+            case PATCH_7_2:
+            case PATCH_7_2_5: normal = 825; heroic = 845; mythic = 865; break;
+            case PATCH_7_3:
+            case PATCH_7_3_5: normal = 845; heroic = 865; mythic = 885; break;
             default: break;
         }
-        mythicPlusCap = sConfigMgr->GetIntDefault("ItemLevel.MythicPlus.Cap", mythicPlusCap);
-        m_int_configs[CONFIG_ITEMLEVEL_MYTHICPLUS_CAP] = mythicPlusCap;
-        m_int_configs[CONFIG_ITEMLEVEL_MYTHICPLUS_WEEKLY_CAP] = sConfigMgr->GetIntDefault("ItemLevel.MythicPlus.WeeklyCap", mythicPlusCap + 5);
-        m_int_configs[CONFIG_CHALLENGE_LEVEL_MAX] = sConfigMgr->GetIntDefault("Challenge.LevelMax",
-            ChallengeMgr::GetKeyLevelForItemLevel(m_int_configs[CONFIG_ITEMLEVEL_MYTHICPLUS_BASE], mythicPlusCap));
-        m_int_configs[CONFIG_CHALLENGE_LEVEL_LIMIT] = sConfigMgr->GetIntDefault("Challenge.LevelLimit", 255);
+        m_int_configs[CONFIG_ITEMLEVEL_DUNGEON_NORMAL] = normal;
+        m_int_configs[CONFIG_ITEMLEVEL_DUNGEON_HEROIC] = heroic;
+        m_int_configs[CONFIG_ITEMLEVEL_DUNGEON_MYTHIC] = mythic;
     }
+    m_int_configs[CONFIG_CHALLENGE_LEVEL_LIMIT] = sConfigMgr->GetIntDefault("Challenge.LevelLimit", 255);
 
     {
         // All five raids by default, 1+2+4+8+16. Has no effect while the book loot is off.

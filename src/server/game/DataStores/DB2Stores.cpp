@@ -1,19 +1,14 @@
-/*
- * Copyright (C) 2011 TrintiyCore <http://www.trinitycore.org/>
- *
- * This program is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation; either version 2 of the License, or (at your
- * option) any later version.
- *
- * This program is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
- * more details.
- *
- * You should have received a copy of the GNU General Public License along
- * with this program. If not, see <http://www.gnu.org/licenses/>.
- */
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///      Copyright 2011 TrinityCore      ///
+///   <http://www.trinitycore.org/>      ///
+///                                      ///
+////////////////////////////////////////////
 
 #include <boost/regex.hpp>
 #include "DB2HotfixGenerator.h"
@@ -2230,36 +2225,15 @@ DB2StorageBase const* DB2Manager::GetStorage(uint32 type)
 
 namespace
 {
-    // Dungeon rewards were raised over the expansion: 805/825/840 at launch against 845/865/885
-    // by 7.3, because Blizzard kept dungeons relevant as the catch-up path. A realm running an
-    // earlier tier hands out the launch values, but the client keeps advertising the 7.3 ones in
-    // the Adventure Guide, so the player is promised rewards that never come.
+    // Dungeon rewards were raised over the expansion: 805/825/840 up to 7.1.5, 825/845/865 with
+    // 7.2, 845/865/885 with 7.3. The client only knows the 7.3 ones and shows them in the
+    // Adventure Guide, whatever the tier the realm runs.
     //
     // The number the client shows comes from ItemLevelSelector, reached through the bonus tree of
     // the item: tree 463 carries all 1477 Legion dungeon items and points at one selector per
     // difficulty context. Rewriting those three rows moves the whole set at once. Karazhan hangs
     // off its own trees (855/860/875 per wing) and is deliberately left alone, and so is the
     // timewalking selector: it only serves items of older expansions.
-    struct DungeonItemLevels
-    {
-        uint16 Normal;
-        uint16 Heroic;
-        uint16 Mythic;
-    };
-
-    // Indexed by Custom.ItemLevel.DungeonTier - 1, deliberately its own setting rather than
-    // Game.Patch: a realm may want to open 7.3 content while still handing out launch rewards.
-    // The last row is what the DB2 already ships, so tier 7.3 rewrites nothing. The 7.2 row is
-    // an interpolation and should be corrected when real values turn up.
-    DungeonItemLevels const DungeonLevelsByPatch[] =
-    {
-        { 805, 825, 840 },     // 7.0  Emerald Nightmare
-        { 805, 825, 840 },     // 7.1  Trial of Valor
-        { 805, 825, 840 },     // 7.1.5 Nighthold
-        { 805, 825, 845 },     // 7.2  Tomb of Sargeras: the mythic one step up, then frozen
-        { 805, 825, 845 },     // 7.3  Antorus
-    };
-
     // The selectors tree 463 points at, one per difficulty context.
     uint32 const SELECTOR_DUNGEON_NORMAL = 13;      // context 1
     uint32 const SELECTOR_DUNGEON_HEROIC = 12;      // context 2
@@ -2274,26 +2248,22 @@ namespace
     }
 }
 
-uint32 DB2Manager::ApplyDungeonItemLevels(uint32 patch)
+uint32 DB2Manager::ApplyDungeonItemLevels()
 {
-    if (!patch || patch > std::extent<decltype(DungeonLevelsByPatch)>::value)
-        return 0;
-
-    DungeonItemLevels const& levels = DungeonLevelsByPatch[patch - 1];
     DB2HotfixGenerator<ItemLevelSelectorEntry> selectors(sItemLevelSelectorStore);
     uint32 applied = 0;
 
     struct { uint32 Selector; uint16 Level; } const targets[] =
     {
-        { SELECTOR_DUNGEON_NORMAL, levels.Normal },
-        { SELECTOR_DUNGEON_HEROIC, levels.Heroic },
-        { SELECTOR_DUNGEON_MYTHIC, levels.Mythic },
+        { SELECTOR_DUNGEON_NORMAL, uint16(sWorld->getIntConfig(CONFIG_ITEMLEVEL_DUNGEON_NORMAL)) },
+        { SELECTOR_DUNGEON_HEROIC, uint16(sWorld->getIntConfig(CONFIG_ITEMLEVEL_DUNGEON_HEROIC)) },
+        { SELECTOR_DUNGEON_MYTHIC, uint16(sWorld->getIntConfig(CONFIG_ITEMLEVEL_DUNGEON_MYTHIC)) },
     };
 
+    // announced even when the client data already holds the value: a client that saw another tier keeps it otherwise
     for (auto const& target : targets)
     {
-        ItemLevelSelectorEntry const* entry = sItemLevelSelectorStore.LookupEntry(target.Selector);
-        if (!entry || entry->MinItemLevel == target.Level)
+        if (!sItemLevelSelectorStore.LookupEntry(target.Selector))
             continue;
 
         WantedItemLevel = target.Level;
@@ -2316,9 +2286,8 @@ void DB2Manager::LoadingExtraHotfixData()
 
     DB2HotfixGenerator<ItemSparseEntry> itemSparseHotfixes(sItemSparseStore);
 
-    if (uint32 const tier = sWorld->getIntConfig(CONFIG_ITEMLEVEL_DUNGEON_TIER))
-        if (uint32 const rows = ApplyDungeonItemLevels(tier))
-            TC_LOG_INFO("server.loading", ">> Rewrote %u dungeon item level selector(s) for content tier %u", rows, tier);
+    if (uint32 const rows = ApplyDungeonItemLevels())
+        TC_LOG_INFO("server.loading", ">> Set %u dungeon item level selector(s) to the open tier", rows);
 
     // Mythic+ dungeons of a later patch leave the client's challenge list: a record the server no longer holds
     // reaches the client as a deletion. The open ones are announced too, for a client that saw another patch.

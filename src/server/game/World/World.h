@@ -116,7 +116,9 @@ enum LegionContentPatch
     PATCH_7_1   = 2,    // Trial of Valor
     PATCH_7_1_5 = 3,    // The Nighthold
     PATCH_7_2   = 4,    // Tomb of Sargeras / Broken Shore
-    PATCH_7_3   = 5     // Antorus / Argus
+    PATCH_7_2_5 = 5,    // Black Temple timewalking, Chromie
+    PATCH_7_3   = 6,    // Antorus / Argus
+    PATCH_7_3_5 = 7     // Ulduar timewalking, Purified Titan Essence
 };
 
 enum WorldBoolConfigs
@@ -250,9 +252,6 @@ enum WorldBoolConfigs
     CONFIG_PARAGON_ENABLE,
     CONFIG_ARTIFACT_TIER_ENABLE,
     CONFIG_ARTIFACT_KNOWLEDGE_BOOK_LOOT_ENABLE,
-    // Item level catch-up: on = 7.3.5 DB2 values (original core behaviour),
-    // off = values of the tier set by Game.Patch.
-    CONFIG_ITEMLEVEL_CATCHUP_ENABLE,
     CONFIG_LEGIONFALL_MAGE_TOWER_ALWAYS_BUILT,
     // Legion Assaults on the Broken Isles (7.2 content) and the pre-patch demon invasions on
     // Azeroth. Deliberately detached from Game.Patch: these are events an administrator opens
@@ -484,10 +483,6 @@ enum WorldIntConfigs
     CONFIG_WORLD_QUEST_DAILY_RESET,
     CONFIG_INVASION_POINT_RESET,
     CONFIG_ARTIFACT_KNOWLEDGE_CAP,
-    // Content tier whose dungeon item levels the client is shown, independent of Game.Patch:
-    // a realm can run 7.3 content while still advertising - and handing out - launch values.
-    // 0 leaves the DB2 alone, 1..5 map onto 7.0, 7.1, 7.1.5, 7.2 and 7.3.
-    CONFIG_ITEMLEVEL_DUNGEON_TIER,
     CONFIG_ARTIFACT_KNOWLEDGE_START,
     CONFIG_WORLD_QUEST_MIN_ITEMLEVEL,
     CONFIG_WORLD_QUEST_ITEMLEVEL_CAP,
@@ -508,7 +503,6 @@ enum WorldIntConfigs
     CONFIG_ITEM_LEGENDARY_LIMIT,
     CONFIG_ITEM_LEGENDARY_LEVEL,
     CONFIG_CHALLENGE_LEVEL_LIMIT,
-    CONFIG_CHALLENGE_LEVEL_MAX,
     CONFIG_CHALLENGE_LEVEL_STEP,
     CONFIG_CHALLENGE_ADD_ITEM,
     CONFIG_CHALLENGE_ADD_ITEM_TYPE,
@@ -532,28 +526,14 @@ enum WorldIntConfigs
     CONFIG_WOW_TOKEN_MARKET_PRICE,
     CONFIG_WOW_TOKEN_REDEEM_BALANCE,
     CONFIG_WOW_TOKEN_ITEM_ID,
-    // Loot item level per difficulty, original values of the active tier (Game.Patch).
-    // Ignored when CONFIG_ITEMLEVEL_CATCHUP_ENABLE is on. 0 = let the DB2 decide.
+    // Legion dungeon item levels of the open tier (Game.Patch), retail's
     CONFIG_ITEMLEVEL_DUNGEON_NORMAL,
     CONFIG_ITEMLEVEL_DUNGEON_HEROIC,
     CONFIG_ITEMLEVEL_DUNGEON_MYTHIC,
-    // Mythic+ item level at keystone +1; higher levels add the bonus
-    // from ChallengeMgr::stepLeveling.
-    CONFIG_ITEMLEVEL_MYTHICPLUS_BASE,
-    // Mythic+ item level cap: follows the best raid open in the active tier,
-    // so that a high keystone never outgears the available content.
-    CONFIG_ITEMLEVEL_MYTHICPLUS_CAP,
-    // Weekly chest cap, separate from the end-of-dungeon loot cap: it goes above
-    // Heroic raid without ever reaching Mythic.
-    CONFIG_ITEMLEVEL_MYTHICPLUS_WEEKLY_CAP,
     // Raids where the Knowledge book can drop, as a bitmask: 1 Emerald Nightmare,
     // 2 Trial of Valor, 4 The Nighthold, 8 Tomb of Sargeras, 16 Antorus.
     CONFIG_ARTIFACT_KNOWLEDGE_BOOK_RAIDS,
-    // Difficulty slope, in percent per keystone level, beyond +15. The GameTables
-    // compound 10% per level, which makes high keystones unplayable.
     CONFIG_DAMAGE_VARIANCE_PCT,
-    CONFIG_CHALLENGE_BASE_KEY_SCALING,
-    CONFIG_CHALLENGE_HIGH_KEY_SCALING,
     INT_CONFIG_VALUE_COUNT
 };
 

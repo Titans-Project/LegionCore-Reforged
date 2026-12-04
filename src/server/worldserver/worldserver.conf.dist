@@ -25,10 +25,12 @@ Game.Build.Version = 26972
 #            2 - 7.1    Trial of Valor
 #            3 - 7.1.5  The Nighthold
 #            4 - 7.2    Tomb of Sargeras / Broken Shore
-#            5 - 7.3    Antorus / Argus  (all of 7.3.5)
-#        Default: 5
+#            5 - 7.2.5  Black Temple timewalking, Chromie's scenario
+#            6 - 7.3    Antorus / Argus
+#            7 - 7.3.5  Ulduar timewalking, Purified Titan Essence
+#        Default: 7
 
-Game.Patch = 5
+Game.Patch = 7
 
 #
 #    Game.Patch.ContentScripts
@@ -85,39 +87,6 @@ Timewalking.Interval = 1
 
 Custom.GnomereganRun.Months = 12
 Custom.GnomereganRun.Days = 1
-
-#
-#    Custom.ItemLevel.Catchup.Enable
-#        Item level catch-up.
-#            0 - Loot uses the original item levels of the content tier set by Game.Patch
-#                (ItemLevel.* values below). A normal dungeon can no longer outclass the
-#                first raid.
-#            1 - Loot uses the 7.3.5 values frozen in the client DB2 files, that is the
-#                catch-up raises Blizzard applied at the end of the expansion.
-#        Default: 0
-
-Custom.ItemLevel.Catchup.Enable = 0
-
-#
-#    Custom.ItemLevel.DungeonTier
-#        Content tier whose dungeon item levels the client is shown, and hands out.
-#        Blizzard raised dungeon rewards over the expansion to keep them a catch-up path:
-#        805/825/840 for normal, heroic and mythic at launch, against 845/865/885 by 7.3.
-#        The client reads those numbers from ItemLevelSelector, so on a realm running an
-#        earlier tier the Adventure Guide promises rewards that never come.
-#        This is deliberately its own setting, NOT tied to Game.Patch: a realm can open 7.3
-#        content while still handing out launch rewards.
-#              0   leave the client data alone (7.3 values, 845/865/885)
-#              1   7.0    805 / 825 / 840
-#              2   7.1    same as 7.0
-#              3   7.1.5  same as 7.0
-#              4   7.2    805 / 825 / 845: the mythic takes one step, then stays
-#              5   7.3    same as 7.2
-#        Raids are untouched: their values are per tier and were never inflated. Karazhan
-#        keeps its own levels (850/855/870).
-#        Default: 0 - leave the client data alone
-
-Custom.ItemLevel.DungeonTier = 0
 
 #
 #    Custom.LegionInvasions.Enable
@@ -182,73 +151,6 @@ Custom.SilithusWound.Default = 1
 Artifact.Knowledge.BookLoot.Raids = 31
 
 #
-#    ItemLevel.Dungeon.Normal / Heroic / Mythic
-#    ItemLevel.MythicPlus.Base
-#        Item level of Legion dungeon loot: 805 / 825 / 840 up to 7.1.5, then the mythic takes
-#        one step to 845 with 7.2 and stays there. Dungeons stay a permanent entry ramp, only
-#        raids move gear from one tier to the next.
-#        Mythic+ base: 840 at every tier, so a +2 gives 845, at least a mythic 0; the rest of the
-#        curve follows the tier (ItemLevel.MythicPlus.Cap below).
-#
-#        Raid loot item level is not configurable: Blizzard never raised the item level of an
-#        existing raid, so each raid keeps its values for good. They are set per map in
-#        LootMgr.cpp and listed below, under ItemLevel.MythicPlus.Cap.
-
-#ItemLevel.Dungeon.Normal = 805
-#ItemLevel.Dungeon.Heroic = 825
-#ItemLevel.Dungeon.Mythic = 840
-#ItemLevel.MythicPlus.Base = 840
-
-#
-#    ItemLevel.MythicPlus.Cap
-#        Item level cap of Mythic+ end-of-run loot. Everything else follows from it:
-#          - the weekly chest is capped 5 points higher;
-#          - the loot key (Challenge.LevelMax) is the one reaching this cap. As on retail, keys
-#            can go higher (Challenge.LevelLimit): harder, for no better loot.
-#
-#        Leave it commented out: the value follows Game.Patch and Mythic+ opens with the tier, as
-#        soon as the raid is out, without waiting for its difficulties. End-of-run loot reaches
-#        the heroic raid of the tier, the weekly chest gives five more, and the mythic raid
-#        always keeps the lead.
-#
-#        The loot key is retail's: +10, then +15 in 7.3. Retail raised the whole curve at every
-#        patch, the dungeons with it; here the Legion dungeons keep their launch item levels and
-#        the Mythic+ curve alone rises with the tier, its +2 always above mythic 0. End of run:
-#
-#          Tier    Raid                    +2    +5    +8    +10   +15    Chest   Loot key
-#          7.0     Emerald Nightmare       845   850   860   865   865    870     +10
-#          7.1     Trial of Valor          850   855   865   875   875    880     +10
-#          7.1.5   The Nighthold           855   860   880   890   890    895     +10
-#          7.2     Tomb of Sargeras        860   865   895   915   915    920     +10
-#          7.3     Antorus                 865   870   895   915   945    950     +15
-#
-#        Optional brake: a lower value holds Mythic+ back (chest and loot key included), for
-#        instance to keep it at the previous tier during the first weeks of a raid.
-#
-#        Raid item levels, for reference:
-#          Raid                        Patch    LFR   Normal   Heroic   Mythic
-#          The Emerald Nightmare       7.0      835    850      865      880
-#          Trial of Valor              7.1      845    860      875      890
-#          The Nighthold               7.1.5    860    875      890      905
-#          Tomb of Sargeras            7.2      885    900      915      930
-#          Antorus, the Burning Throne 7.3      915    930      945      960
-#        The last boss gives more: +5 for Helya and Gul'dan, +10 for Kil'jaeden and Argus.
-#        The first three bosses of The Nighthold give 5 less than the others.
-
-#ItemLevel.MythicPlus.Cap = 865
-
-#
-#    ItemLevel.MythicPlus.WeeklyCap
-#        Weekly chest cap. Leave it commented out: it is ItemLevel.MythicPlus.Cap plus 5, so it
-#        follows the table above on its own. Set it only to depart from it.
-
-#ItemLevel.MythicPlus.WeeklyCap = 870
-
-#
-#    Challenge.LevelMax
-#        Loot key: loot no longer rises above it. Leave it unset: it follows
-#        ItemLevel.MythicPlus.Cap (the "Loot key" column above), +10 then +15 in 7.3.
-#
 #    Challenge.LevelLimit
 #        Highest level a keystone can be upgraded to by a timed run. As on retail, keys can go
 #        above the loot key: creatures keep getting stronger, loot no longer rises, and the best
@@ -262,18 +164,6 @@ Artifact.Knowledge.BookLoot.Raids = 31
 #        min/max damage, which only spreads weapon swings.
 #        Set to 0 to turn it off and make every hit deterministic again.
 #        Default: 5.
-#
-#    Challenge.BaseKeyScaling
-#        Creature health and damage increase, in percent compounded per key level, up to +15,
-#        counted as the original game did: a +N key is worth (1 + slope)^(N-1). Leave it unset:
-#        it follows Game.Patch with retail's slope of each time, 8% at the Legion launch (up to
-#        7.1.5) and 10% from 7.2.5 (tier 7.2 here). At the loot key that gives 2.00x for a +10 up
-#        to 7.1.5, 2.36x in 7.2 and 3.80x for a +15 in 7.3, as on retail.
-#        Default: 8 up to 7.1.5, 10 from 7.2.
-#
-#    Challenge.HighKeyScaling
-#        The same, above +15. No key there gives better loot, so it follows BaseKeyScaling.
-#        Default: Challenge.BaseKeyScaling.
 
 #
 #    Artifact.Knowledge.Start

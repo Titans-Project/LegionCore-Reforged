@@ -1,19 +1,14 @@
-/*
- * Copyright (C) 2008-2012 TrinityCore <http://www.trinitycore.org/>
- *
- * This program is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation; either version 2 of the License, or (at your
- * option) any later version.
- *
- * This program is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
- * more details.
- *
- * You should have received a copy of the GNU General Public License along
- * with this program. If not, see <http://www.gnu.org/licenses/>.
- */
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///   Copyright 2008-2012 TrinityCore    ///
+///   <http://www.trinitycore.org/>      ///
+///                                      ///
+////////////////////////////////////////////
 
 #ifndef TRINITY_CHALLENGEMGR_H
 #define TRINITY_CHALLENGEMGR_H
@@ -114,7 +109,7 @@ public:
     static bool HasManualAffixes();
 
     static uint32 GetLootTreeMod(int32& levelBonus, uint32& challengeLevel, Challenge* challenge = nullptr);
-    static uint32 GetKeyLevelForItemLevel(uint32 baseItemLevel, uint32 itemLevel);
+    static uint32 const MYTHIC_PLUS_BASE_ITEM_LEVEL = 840;
     static uint32 SelectRandomChallengeID(uint32 excludeID = 0);
     // content tier in which a dungeon joined Mythic+ (Game.Patch)
     static uint32 GetChallengeMapPatch(uint32 mapID);

@@ -970,10 +970,8 @@ bool Loot::FillLoot(uint32 lootId, LootStore const& store, Player* lootOwner, bo
     if (!_isTokenLoot && !_isItemLoot) // TreeMod for token calculate in spelleffect
         _itemContext = lootOwner->GetMap()->GetDifficultyLootItemContext(false, lootOwner->getLevel() == MAX_LEVEL, isBoss);
 
-    // Item level progression per tier: without the catch-up, loot uses the original values of
-    // the active patch instead of the 7.3.5 values frozen in the client DB2. The _needLevel field
-    // then forces the ilvl through a bonus delta (GetItemBonusForLevel).
-    if (!_isTokenLoot && !_isItemLoot && !sWorld->getBoolConfig(CONFIG_ITEMLEVEL_CATCHUP_ENABLE))
+    // the loot takes the item levels of the open tier rather than the 7.3.5 ones of the client data
+    if (!_isTokenLoot && !_isItemLoot)
         if (uint32 tierItemLevel = GetPatchItemLevelForDifficulty(lootOwner->GetMapId(), _DifficultyID, objEntry))
             _needLevel = tierItemLevel;
 
@@ -998,11 +996,7 @@ bool Loot::FillLoot(uint32 lootId, LootStore const& store, Player* lootOwner, bo
                     if (_challenge->_complete)
                     {
                         _itemContext = sChallengeMgr->GetLootTreeMod(_levelBonus, _challengeLevel, _challenge);
-                        // Mythic+: explicit item level of the active tier, configured base
-                        // + keystone level bonus, instead of relying on the DB2 base.
-                        if (!sWorld->getBoolConfig(CONFIG_ITEMLEVEL_CATCHUP_ENABLE))
-                            _needLevel = std::min<int32>(sWorld->getIntConfig(CONFIG_ITEMLEVEL_MYTHICPLUS_BASE) + _levelBonus,
-                                                        sWorld->getIntConfig(CONFIG_ITEMLEVEL_MYTHICPLUS_CAP));
+                        _needLevel = ChallengeMgr::MYTHIC_PLUS_BASE_ITEM_LEVEL + _levelBonus;
                     }
             }
 
@@ -1014,11 +1008,7 @@ bool Loot::FillLoot(uint32 lootId, LootStore const& store, Player* lootOwner, bo
         {
             lootId = ReplaceLootID(lootId);
             _itemContext = sChallengeMgr->GetLootTreeMod(_levelBonus, _challengeLevel);
-            // Weekly chest: same idea as the Mythic+ above, but with its own cap, which goes
-            // above Heroic raid without reaching Mythic.
-            if (!sWorld->getBoolConfig(CONFIG_ITEMLEVEL_CATCHUP_ENABLE))
-                _needLevel = std::min<int32>(sWorld->getIntConfig(CONFIG_ITEMLEVEL_MYTHICPLUS_BASE) + _levelBonus,
-                                            sWorld->getIntConfig(CONFIG_ITEMLEVEL_MYTHICPLUS_WEEKLY_CAP));
+            _needLevel = ChallengeMgr::MYTHIC_PLUS_BASE_ITEM_LEVEL + _levelBonus;
         }
         else if (!lootOwner->HasItemCount(138019, 1, true))
         {
@@ -3527,7 +3517,7 @@ void LootTemplate::ProcessChallengeChest(Loot& loot, uint32 lootId, Challenge* _
 
     if (!const_cast<Player*>(lootOwner)->m_challengeKeyInfo.IsActive() && !sChallengeMgr->HasOploteLoot(lootOwner->GetGUID()))
     {
-        const_cast<Player*>(lootOwner)->m_challengeKeyInfo.Level = _challenge->GetChallengeLevel() - 1;
+        const_cast<Player*>(lootOwner)->m_challengeKeyInfo.Level = std::max<uint32>(_challenge->GetChallengeLevel() - 1, 2);  // no key below +2
         LootStoreItem item = LootStoreItem(138019, 0, 0, 0.0f, false, 0, 0, 1, 1);
         loot.AddItem(item);
     }
