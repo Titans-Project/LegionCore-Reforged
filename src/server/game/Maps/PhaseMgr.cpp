@@ -385,7 +385,20 @@ void PhaseData::SendPhaseshiftToPlayer()
             flags = (*itr)->flags;
     }
 
-    player->GetSession()->SendSetPhaseShift(phases, terrainswaps, WorldMapAreaIds, UiWorldMapAreaIds, flags);
+    std::vector<uint32> phaseShift = { player->GetMapId(), player->GetInstanceId(), flags, uint32(phases.size()) };
+    for (WorldPackets::Misc::PhaseShiftDataPhase const& phase : phases)
+        phaseShift.push_back(phase.Id);
+    for (std::vector<uint16> const* ids : { &terrainswaps, &WorldMapAreaIds, &UiWorldMapAreaIds })
+    {
+        phaseShift.push_back(uint32(ids->size()));
+        phaseShift.insert(phaseShift.end(), ids->begin(), ids->end());
+    }
+
+    if (phaseShift != _lastPhaseShift)
+    {
+        _lastPhaseShift = std::move(phaseShift);
+        player->GetSession()->SendSetPhaseShift(phases, terrainswaps, WorldMapAreaIds, UiWorldMapAreaIds, flags);
+    }
 
     WorldPackets::WorldState::InitWorldStates packet;
     packet.MapID = player->GetMapId();
