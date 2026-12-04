@@ -516,7 +516,11 @@ void LFGMgr::LoadLFGDungeons(bool reload /* = false */)
     for (auto& itr : LfgDungeonStore)
     {
         LFGDungeonData& dungeon = itr.second;
-        if (dungeon.type != LFG_TYPE_RANDOM && dungeon.x == 0.0f && dungeon.y == 0.0f && dungeon.z == 0.0f)
+        // scenarios and world PvP are entered through their quests or their zone, an entry without a type (a rated
+        // battleground) is no instance: no map entrance to look for
+        bool const noEntrance = dungeon.type == LFG_TYPE_NONE
+            || (dungeon.dbc && (dungeon.dbc->IsScenario() || dungeon.dbc->Substruct == LFG_QUEUE_WORLD_PVP));
+        if (dungeon.type != LFG_TYPE_RANDOM && !noEntrance && dungeon.x == 0.0f && dungeon.y == 0.0f && dungeon.z == 0.0f)
         {
             if (AreaTriggerStruct const* at = sAreaTriggerDataStore->GetMapEntranceTrigger(dungeon.map))
             {
@@ -527,7 +531,7 @@ void LFGMgr::LoadLFGDungeons(bool reload /* = false */)
                 dungeon.o = at->target_Orientation;
             }
             else
-                TC_LOG_ERROR("sql.sql", "LFGMgr::LoadLFGDungeons: Failed to load teleport positions for dungeon %s, cant find areatrigger for map %u. dungeonId %u", dungeon.name.c_str(), dungeon.map, dungeon.id);
+                TC_LOG_ERROR("sql.sql", "LFGMgr::LoadLFGDungeons: Failed to load teleport positions for dungeon %s, cant find areatrigger for map %u. dungeonId %u (type %u, queue %u)", dungeon.name.c_str(), dungeon.map, dungeon.id, dungeon.type, dungeon.dbc ? uint32(dungeon.dbc->Substruct) : 0u);
         }
 
         if (dungeon.type != LFG_TYPE_RANDOM)
