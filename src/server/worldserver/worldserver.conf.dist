@@ -187,8 +187,8 @@ Artifact.Knowledge.BookLoot.Raids = 31
 #        Item level of Legion dungeon loot: 805 / 825 / 840 up to 7.1.5, then the mythic takes
 #        one step to 845 with 7.2 and stays there. Dungeons stay a permanent entry ramp, only
 #        raids move gear from one tier to the next.
-#        Mythic+ base (+2 and +3 = base + 5, chest + 10): 840 at every tier, so a +2 gives 845,
-#        at least a mythic 0.
+#        Mythic+ base: 840 at every tier, so a +2 gives 845, at least a mythic 0; the rest of the
+#        curve follows the tier (ItemLevel.MythicPlus.Cap below).
 #
 #        Raid loot item level is not configurable: Blizzard never raised the item level of an
 #        existing raid, so each raid keeps its values for good. They are set per map in
@@ -207,20 +207,23 @@ Artifact.Knowledge.BookLoot.Raids = 31
 #            can go higher (Challenge.LevelLimit): harder, for no better loot.
 #
 #        Leave it commented out: the value follows Game.Patch and Mythic+ opens with the tier, as
-#        soon as the raid is out, without waiting for its difficulties. End-of-run loot stays
-#        five below the heroic raid of the tier, the weekly chest reaches it, and the mythic raid
+#        soon as the raid is out, without waiting for its difficulties. End-of-run loot reaches
+#        the heroic raid of the tier, the weekly chest gives five more, and the mythic raid
 #        always keeps the lead.
 #
-#          Tier    Raid                    End of run   Chest   Loot key
-#          7.0     Emerald Nightmare       860          865     +8
-#          7.1     Trial of Valor          870          875     +11
-#          7.1.5   The Nighthold           885          890     +14
-#          7.2     Tomb of Sargeras        910          915     +19
-#          7.3     Antorus                 940          945     +25
+#        The loot key is retail's: +10, then +15 in 7.3. Retail raised the whole curve at every
+#        patch, the dungeons with it; here the Legion dungeons keep their launch item levels and
+#        the Mythic+ curve alone rises with the tier, its +2 always above mythic 0. End of run:
 #
-#        Optional brake: a lower value holds Mythic+ back (chest and max key included), for
-#        instance to keep it at the previous tier during the first weeks of a raid. Loot key
-#        obtained: 840 -> +1, 860 -> +8, 870 -> +11, 885 -> +14, 910 -> +19.
+#          Tier    Raid                    +2    +5    +8    +10   +15    Chest   Loot key
+#          7.0     Emerald Nightmare       845   850   860   865   865    870     +10
+#          7.1     Trial of Valor          850   855   865   875   875    880     +10
+#          7.1.5   The Nighthold           855   860   880   890   890    895     +10
+#          7.2     Tomb of Sargeras        860   865   895   915   915    920     +10
+#          7.3     Antorus                 865   870   895   915   945    950     +15
+#
+#        Optional brake: a lower value holds Mythic+ back (chest and loot key included), for
+#        instance to keep it at the previous tier during the first weeks of a raid.
 #
 #        Raid item levels, for reference:
 #          Raid                        Patch    LFR   Normal   Heroic   Mythic
@@ -232,19 +235,19 @@ Artifact.Knowledge.BookLoot.Raids = 31
 #        The last boss gives more: +5 for Helya and Gul'dan, +10 for Kil'jaeden and Argus.
 #        The first three bosses of The Nighthold give 5 less than the others.
 
-#ItemLevel.MythicPlus.Cap = 860
+#ItemLevel.MythicPlus.Cap = 865
 
 #
 #    ItemLevel.MythicPlus.WeeklyCap
 #        Weekly chest cap. Leave it commented out: it is ItemLevel.MythicPlus.Cap plus 5, so it
 #        follows the table above on its own. Set it only to depart from it.
 
-#ItemLevel.MythicPlus.WeeklyCap = 865
+#ItemLevel.MythicPlus.WeeklyCap = 870
 
 #
 #    Challenge.LevelMax
 #        Loot key: loot no longer rises above it. Leave it unset: it follows
-#        ItemLevel.MythicPlus.Cap (the "Loot key" column above), from +8 in 7.0 to +25 in 7.3.
+#        ItemLevel.MythicPlus.Cap (the "Loot key" column above), +10 then +15 in 7.3.
 #
 #    Challenge.LevelLimit
 #        Highest level a keystone can be upgraded to by a timed run. As on retail, keys can go
@@ -262,22 +265,15 @@ Artifact.Knowledge.BookLoot.Raids = 31
 #
 #    Challenge.BaseKeyScaling
 #        Creature health and damage increase, in percent compounded per key level, up to +15,
-#        counted as the original game did: a +N key is worth (1 + slope)^(N-1), so +2 is already
-#        8% harder than mythic 0. The original game rose by 8% at the Legion launch and by 10%
-#        from 7.2.5; the tables shipped with the client are the end-of-expansion ones. A realm
-#        reopening Legion from the start is therefore better served by the lower slope: 8% gives
-#        2.00x at +10 and 2.94x at +15 (the 7.0 values) where 10% gives 2.36x and 3.80x.
-#        Default: 8.
+#        counted as the original game did: a +N key is worth (1 + slope)^(N-1). Leave it unset:
+#        it follows Game.Patch with retail's slope of each time, 8% at the Legion launch (up to
+#        7.1.5) and 10% from 7.2.5 (tier 7.2 here). At the loot key that gives 2.00x for a +10 up
+#        to 7.1.5, 2.36x in 7.2 and 3.80x for a +15 in 7.3, as on retail.
+#        Default: 8 up to 7.1.5, 10 from 7.2.
 #
 #    Challenge.HighKeyScaling
-#        The same, above +15. The original game stopped rewarding those keys, so its slope
-#        could run away without consequence; here they still drop loot, so they have to stay
-#        beatable.
-#        Worth knowing before changing it: between +15 and +25 a player gains fifty item levels
-#        at most (895 to 945), roughly 55% of power. At 5% the difficulty rises 63% over the same
-#        band, so a +25 is barely harder than a +15 once geared for it; 6% makes it 14% harder,
-#        7% 26%. With a base of 8%, a +25 is worth 4.78x at 5%, 5.26x at 6% and 6.34x at 8%.
-#        Default: 5.
+#        The same, above +15. No key there gives better loot, so it follows BaseKeyScaling.
+#        Default: Challenge.BaseKeyScaling.
 
 #
 #    Artifact.Knowledge.Start

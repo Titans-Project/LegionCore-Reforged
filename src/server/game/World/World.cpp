@@ -1496,8 +1496,6 @@ void World::LoadConfigSettings(bool reload)
     m_bool_configs[CONFIG_OBLITERUM_LEVEL_ENABLE]  = sConfigMgr->GetBoolDefault("Obliterum.LevelEnable", true);
 
     m_int_configs[CONFIG_DAMAGE_VARIANCE_PCT] = sConfigMgr->GetIntDefault("Damage.Variance.Pct", 5);
-    m_int_configs[CONFIG_CHALLENGE_BASE_KEY_SCALING] = sConfigMgr->GetIntDefault("Challenge.BaseKeyScaling", 8);
-    m_int_configs[CONFIG_CHALLENGE_HIGH_KEY_SCALING] = sConfigMgr->GetIntDefault("Challenge.HighKeyScaling", 5);
     m_int_configs[CONFIG_CHALLENGE_ADD_ITEM] = sConfigMgr->GetIntDefault("Challenge.AddItem", 1533);
     m_int_configs[CONFIG_CHALLENGE_ADD_ITEM_TYPE] = sConfigMgr->GetIntDefault("Challenge.AddItemType", 1);
     m_int_configs[CONFIG_CHALLENGE_ADD_ITEM_COUNT] = sConfigMgr->GetIntDefault("Challenge.AddItemCount", 120);
@@ -1551,6 +1549,13 @@ void World::LoadConfigSettings(bool reload)
     // applied at the end of the expansion (see Custom.ItemLevel.Catchup.Enable).
     // ---------------------------------------------------------------------------------------
     m_int_configs[CONFIG_LEGION_ENABLED_PATCH] = sConfigMgr->GetIntDefault("Game.Patch", PATCH_7_3);
+
+    // Mythic+ difficulty per key level, retail's of each time: 8% at the Legion launch, 10% from 7.2.5 (tier 7.2 here);
+    // above +15 the same, no key there gives better loot
+    m_int_configs[CONFIG_CHALLENGE_BASE_KEY_SCALING] = sConfigMgr->GetIntDefault("Challenge.BaseKeyScaling",
+        m_int_configs[CONFIG_LEGION_ENABLED_PATCH] >= PATCH_7_2 ? 10 : 8);
+    m_int_configs[CONFIG_CHALLENGE_HIGH_KEY_SCALING] = sConfigMgr->GetIntDefault("Challenge.HighKeyScaling",
+        m_int_configs[CONFIG_CHALLENGE_BASE_KEY_SCALING]);
 
     // World quest pieces follow the open tier: the average item level taken into account stops at this value,
     // the reward adding its bonus (+5): 840 with 7.0, then 845, 850, 855 and 860 with 7.3.
@@ -1664,18 +1669,18 @@ void World::LoadConfigSettings(bool reload)
 
     // Mythic+ caps, all drawn from one value so that a raid opening step needs one line in
     // worldserver.conf:
-    //   - end-of-run loot: five below the HEROIC raid of the open tier;
-    //   - weekly chest:    five more, the heroic raid, never above it: the mythic raid stays ahead;
+    //   - end-of-run loot: the HEROIC raid of the open tier;
+    //   - weekly chest:    five more, never up to the mythic raid, which stays ahead;
     //   - loot key:        the one reaching the cap; as on retail, keys can go higher with no
     //                      practical limit (255, what a key level can hold), harder for the same loot.
     {
-        uint32 mythicPlusCap = 860;   // Emerald Nightmare heroic 865
+        uint32 mythicPlusCap = 865;   // Emerald Nightmare heroic
         switch (m_int_configs[CONFIG_LEGION_ENABLED_PATCH])
         {
-            case PATCH_7_1:   mythicPlusCap = 870; break;   // Trial of Valor heroic 875
-            case PATCH_7_1_5: mythicPlusCap = 885; break;   // The Nighthold heroic 890
-            case PATCH_7_2:   mythicPlusCap = 910; break;   // Tomb of Sargeras heroic 915
-            case PATCH_7_3:   mythicPlusCap = 940; break;   // Antorus heroic 945
+            case PATCH_7_1:   mythicPlusCap = 875; break;   // Trial of Valor heroic
+            case PATCH_7_1_5: mythicPlusCap = 890; break;   // The Nighthold heroic
+            case PATCH_7_2:   mythicPlusCap = 915; break;   // Tomb of Sargeras heroic
+            case PATCH_7_3:   mythicPlusCap = 945; break;   // Antorus heroic
             default: break;
         }
         mythicPlusCap = sConfigMgr->GetIntDefault("ItemLevel.MythicPlus.Cap", mythicPlusCap);

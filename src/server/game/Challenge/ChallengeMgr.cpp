@@ -1,19 +1,14 @@
-/*
- * Copyright (C) 2008-2012 TrinityCore <http://www.trinitycore.org/>
- *
- * This program is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation; either version 2 of the License, or (at your
- * option) any later version.
- *
- * This program is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
- * more details.
- *
- * You should have received a copy of the GNU General Public License along
- * with this program. If not, see <http://www.gnu.org/licenses/>.
- */
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///   Copyright 2008-2012 TrinityCore    ///
+///   <http://www.trinitycore.org/>      ///
+///                                      ///
+////////////////////////////////////////////
 
 #include "ChallengeMgr.h"
 #include "DatabaseEnvFwd.h"
@@ -23,38 +18,39 @@
 #include "GameTables.h"
 #include "GameTime.h"
 
-// CUSTOM CONTENT: retail raised the whole curve at every patch and kept loot keys around +15;
-// this core keeps one curve for every tier and opens higher loot keys instead.
+// CUSTOM CONTENT: retail kept the loot key at +10 (+15 in 7.3) and raised the whole curve at every patch, the
+// dungeons with it. Here the Legion dungeons keep their launch item levels; the Mythic+ curve alone rises with the
+// tier, from its +2 (always above mythic 0) to the loot key, which gives the heroic raid of the tier.
 //
-// Mythic+ item level bonus per key level. The final value is ItemLevel.MythicPlus.Base plus this
-// bonus, forced through Loot::_needLevel, so it no longer depends on the DB2 base.
+// Mythic+ item level bonus per key level, per tier. The final value is ItemLevel.MythicPlus.Base (840) plus this
+// bonus, forced through Loot::_needLevel. The keys between the steps below share the gap evenly; above the loot key
+// the bonus stays flat: harder keys, same loot. The weekly chest gives five more.
 //
-// Key +1 is worth 840, exactly mythic 0. The retail pace up to +10 (845 at +2/+3, 850 at +4/+5, 855
-// at +6/+7, 860 at +8/+9, 865 at +10), then 5 per key, up to each tier's cap, five below its heroic
-// raid, the weekly chest reaching that heroic raid:
-//
-//   +8   860   The Emerald Nightmare   (heroic 865)
-//   +11  870   Trial of Valor          (heroic 875)
-//   +14  885   The Nighthold           (heroic 890)
-//   +19  910   Tomb of Sargeras        (heroic 915)
-//   +25  940   Antorus                 (heroic 945)
-//
-// The result is capped by ItemLevel.MythicPlus.Cap, and loot stops at Challenge.LevelMax, the key
-// reaching that cap; higher keys stay possible, harder for the same loot.
-static uint32 stepLeveling[26]
+//   Tier    +2    +5    +8    +10   +15   Raid (heroic)
+//   7.0     845   850   860   865   865   The Emerald Nightmare (865)
+//   7.1     850   855   865   875   875   Trial of Valor (875)
+//   7.1.5   855   860   880   890   890   The Nighthold (890)
+//   7.2     860   865   895   915   915   Tomb of Sargeras (915)
+//   7.3     865   870   895   915   945   Antorus (945)
+static uint32 const stepLeveling[5][26]
 {
-    // 0  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25
-      0,   0,   5,   5,  10,  10,  15,  15,  20,  20,  25,  30,  35,  40,  45,  50,  55,  60,  65,  70,  75,  80,  85,  90,  95, 105
+    // 0  1   2   3   4   5   6   7   8   9  10   11   12   13   14   15   16 ... 25
+    { 0, 0,  5,  7,  8, 10, 13, 17, 20, 23, 25,  25,  25,  25,  25,  25,  25,  25,  25,  25,  25,  25,  25,  25,  25,  25 },
+    { 0, 0, 10, 12, 13, 15, 18, 22, 25, 30, 35,  35,  35,  35,  35,  35,  35,  35,  35,  35,  35,  35,  35,  35,  35,  35 },
+    { 0, 0, 15, 17, 18, 20, 27, 33, 40, 45, 50,  50,  50,  50,  50,  50,  50,  50,  50,  50,  50,  50,  50,  50,  50,  50 },
+    { 0, 0, 20, 22, 23, 25, 35, 45, 55, 65, 75,  75,  75,  75,  75,  75,  75,  75,  75,  75,  75,  75,  75,  75,  75,  75 },
+    { 0, 0, 25, 27, 28, 30, 38, 47, 55, 65, 75,  81,  87,  93,  99, 105, 105, 105, 105, 105, 105, 105, 105, 105, 105, 105 },
 };
 
-// Mythic+ weekly chest (GenerateOploteLoot keeps the best key of the week at the reset): five above
-// the end-of-run loot, with its own cap (ItemLevel.MythicPlus.WeeklyCap, the heroic raid), without
-// which the end-of-run cap would shave those five points off at the loot key. The mythic raid stays ahead.
-static uint32 stepOplotLeveling[26]
+// the weekly chest (GenerateOploteLoot keeps the best key of the week at the reset): five above the end-of-run loot,
+// with its own cap (ItemLevel.MythicPlus.WeeklyCap, five above the heroic raid). The mythic raid stays ahead.
+static uint32 const WEEKLY_CHEST_BONUS = 5;
+
+static uint32 const* GetTierSteps()
 {
-    // 0  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25
-      0,   0,  10,  10,  15,  15,  20,  20,  25,  25,  30,  35,  40,  45,  50,  55,  60,  65,  70,  75,  80,  85,  90,  95, 100, 110
-};
+    uint32 const patch = std::min<uint32>(std::max<uint32>(sWorld->getIntConfig(CONFIG_LEGION_ENABLED_PATCH), PATCH_7_0), PATCH_7_3);
+    return stepLeveling[patch - PATCH_7_0];
+}
 
 bool ChallengeMember::operator<(const ChallengeMember& i) const
 {
@@ -687,22 +683,13 @@ bool ChallengeMgr::GetStartPosition(uint32 mapID, float& x, float& y, float& z, 
 
 // Mythic+ creature scaling.
 //
-// The curve is computed here rather than read from the client GameTables. Those rise by 10%
-// compounded per level, the 7.2.5 slope: 3.80x at +15, but 9.85x at +25. Above +15, ten more
-// levels pay fifty item levels, around 55% of power - facing 2.6 times the difficulty for that is
-// not progression, it is a wall.
+// The curve is computed here rather than read from the client GameTables, which only hold the 7.2.5 slope. Both
+// slopes are compounded as the game's own is, a key of level N being worth base^(N-1):
 //
-// Two slopes, both compounded as the game's own is, counted as the original game did: a key of
-// level N is worth base^(N-1), so +2 is already 8% harder than mythic 0.
+//   Challenge.BaseKeyScaling   up to +15: retail's of each time, 8% at the Legion launch, 10% from 7.2.5 (tier 7.2).
+//   Challenge.HighKeyScaling   above +15: the same by default; no key there gives better loot (stepLeveling).
 //
-//   Challenge.BaseKeyScaling (8%)  up to +15. This is the slope Legion launched with, raised to
-//                                  10% in 7.2.5. A realm reopening the expansion from the start
-//                                  meets these dungeons in 7.0 gear, not in the gear the shipped
-//                                  tables were tuned for.
-//   Challenge.HighKeyScaling (5%)  above +15, where keys still reward loot although the original
-//                                  game had stopped rewarding them.
-//
-// Which gives 2.00x at +10, 2.94x at +15 (the original 7.0 values) and 4.78x at +25.
+// Which gives, at the loot key, 2.00x for a +10 up to 7.1.5, 2.36x in 7.2 and 3.80x for a +15 in 7.3, as on retail.
 static float ComputeScalar(uint32 challengeLevel)
 {
     if (challengeLevel < 2)
@@ -734,9 +721,10 @@ float ChallengeMgr::GetDamageScalar(uint32 challengeLevel)
 // First key whose end-of-run loot reaches itemLevel: the loot key of a tier
 uint32 ChallengeMgr::GetKeyLevelForItemLevel(uint32 baseItemLevel, uint32 itemLevel)
 {
-    uint32 maxLevel = std::size(stepLeveling) - 1;
+    uint32 const* steps = GetTierSteps();
+    uint32 maxLevel = std::size(stepLeveling[0]) - 1;
     for (uint32 level = 2; level < maxLevel; ++level)
-        if (baseItemLevel + stepLeveling[level] >= itemLevel)
+        if (baseItemLevel + steps[level] >= itemLevel)
             return level;
 
     return maxLevel;
@@ -848,8 +836,8 @@ uint32 ChallengeMgr::GetLootTreeMod(int32& levelBonus, uint32& challengeLevel, C
         leveling = sWorld->getIntConfig(CONFIG_CHALLENGE_LEVEL_MAX);
 
     // the weekly chest level is only bounded by Challenge.LevelMax, which may exceed the tables
-    leveling = std::min<uint32>(leveling, isOplote ? std::size(stepOplotLeveling) - 1 : std::size(stepLeveling) - 1);
-    levelBonus = isOplote ? stepOplotLeveling[leveling] : stepLeveling[leveling];
+    leveling = std::min<uint32>(leveling, std::size(stepLeveling[0]) - 1);
+    levelBonus = GetTierSteps()[leveling] + (isOplote && leveling >= 2 ? WEEKLY_CHEST_BONUS : 0);
 
     return 16;
 }
