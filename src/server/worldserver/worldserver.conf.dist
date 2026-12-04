@@ -98,14 +98,6 @@ Custom.GnomereganRun.Months = 12
 Custom.GnomereganRun.Days = 1
 
 #
-#    Custom.LegionInvasions.Enable
-#        Legion Assaults on the Broken Isles (7.2 content).
-#        Independent from Game.Patch: turn the event on or off whenever you want.
-#        Default: 0
-
-Custom.LegionInvasions.Enable = 0
-
-#
 #    Custom.DemonInvasionPrepatch.Enable
 #        Demon invasions on Azeroth (Eastern Kingdoms and Kalimdor), the event that
 #        preceded the Legion launch. Custom code, unrelated to Game.Patch.

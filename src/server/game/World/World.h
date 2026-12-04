@@ -257,7 +257,6 @@ enum WorldBoolConfigs
     // Legion Assaults on the Broken Isles (7.2 content) and the pre-patch demon invasions on
     // Azeroth. Deliberately detached from Game.Patch: these are events an administrator opens
     // and closes at will, not consequences of the content tier.
-    CONFIG_LEGION_INVASIONS_ENABLE,
     CONFIG_TIMEWALKING_ENABLE,
     CONFIG_DEMON_INVASION_PREPATCH_ENABLE,
     CONFIG_ARGUS_IN_SKY_ENABLE,
