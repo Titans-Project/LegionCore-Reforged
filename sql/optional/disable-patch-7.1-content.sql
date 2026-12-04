@@ -93,3 +93,10 @@ INSERT INTO disables (`sourceType`, `entry`, `comment`) VALUES
 (1, 45018, '7.1 content - Falcosaur hatchling'),
 (1, 45019, '7.1 content - Falcosaur hatchling'),
 (1, 45020, '7.1 content - Falcosaur hatchling');
+
+-- Alcaz Island: the classic island, Doctor Weavil's revamp came with 7.1
+UPDATE creature SET spawnMask = 1 WHERE guid IN (92980, 150485, 92985, 92968, 92969, 92970, 92971, 92972, 92973, 92975, 92976, 92979, 92981, 150483, 150484, 150486, 150487, 151268, 151443);
+UPDATE creature SET spawnMask = 0 WHERE guid BETWEEN 5310000 AND 5310041;
+UPDATE creature_template SET minlevel = 63, maxlevel = 63, lootid = 15552 WHERE entry = 15552;
+UPDATE creature_template SET minlevel = 60, maxlevel = 60, lootid = 15553 WHERE entry = 15553;
+UPDATE creature_template SET minlevel = 60, maxlevel = 61, lootid = 15591 WHERE entry = 15591;

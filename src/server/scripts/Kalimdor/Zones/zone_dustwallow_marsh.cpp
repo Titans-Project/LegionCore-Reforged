@@ -1,5 +1,16 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///   Copyright 2008-2012 TrinityCore    ///
+///   <http://www.trinitycore.org/>      ///
+///                                      ///
+////////////////////////////////////////////
+
 /*
- * Copyright (C) 2008-2012 TrinityCore <http://www.trinitycore.org/>
  * Copyright (C) 2006-2009 ScriptDev2 <https://scriptdev2.svn.sourceforge.net/>
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -329,8 +340,81 @@ public:
     }
 };
 
+/*######
+## Alcaz Island (7.1): the inactive arachnodrones and the Electrified Key
+######*/
+
+enum AlcazArachnodrones
+{
+    NPC_GOLDEN_ARACHNODRONE         = 114991,
+    NPC_COPPER_ARACHNODRONE         = 114992,
+    NPC_SILVER_ARACHNODRONE         = 114993,
+    FACTION_ARACHNODRONE_INACTIVE   = 35,
+    FACTION_ARACHNODRONE_ACTIVE     = 16,
+};
+
+static bool IsAlcazArachnodrone(Unit const* unit)
+{
+    if (!unit || unit->GetTypeId() != TYPEID_UNIT)
+        return false;
+    switch (unit->GetEntry())
+    {
+        case NPC_GOLDEN_ARACHNODRONE:
+        case NPC_COPPER_ARACHNODRONE:
+        case NPC_SILVER_ARACHNODRONE:
+            return true;
+        default:
+            return false;
+    }
+}
+
+// an arachnodrone stands inactive and friendly until an Electrified Key wakes it, and goes back to sleep on reset
+struct npc_alcaz_arachnodrone : public ScriptedAI
+{
+    explicit npc_alcaz_arachnodrone(Creature* creature) : ScriptedAI(creature) { }
+
+    void Reset() override
+    {
+        me->setFaction(FACTION_ARACHNODRONE_INACTIVE);
+    }
+};
+
+// 229833 - Electrified Key: wakes an inactive arachnodrone, which then attacks the one who woke it
+class spell_alcaz_electrified_key : public SpellScript
+{
+    PrepareSpellScript(spell_alcaz_electrified_key);
+
+    SpellCastResult CheckTarget()
+    {
+        Unit* target = GetExplTargetUnit();
+        if (!IsAlcazArachnodrone(target) || !target->IsAlive() || target->getFaction() != FACTION_ARACHNODRONE_INACTIVE)
+            return SPELL_FAILED_BAD_TARGETS;
+        return SPELL_CAST_OK;
+    }
+
+    void HandleDummy(SpellEffIndex /*effIndex*/)
+    {
+        Creature* drone = GetHitCreature();
+        Unit* caster = GetCaster();
+        if (!drone || !caster || !IsAlcazArachnodrone(drone))
+            return;
+
+        drone->setFaction(FACTION_ARACHNODRONE_ACTIVE);
+        if (drone->IsAIEnabled)
+            drone->AI()->AttackStart(caster);
+    }
+
+    void Register() override
+    {
+        OnCheckCast += SpellCheckCastFn(spell_alcaz_electrified_key::CheckTarget);
+        OnEffectHitTarget += SpellEffectFn(spell_alcaz_electrified_key::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+};
+
 void AddSC_dustwallow_marsh()
 {
+    RegisterCreatureAI(npc_alcaz_arachnodrone);
+    RegisterSpellScript(spell_alcaz_electrified_key);
     new npc_stinky();
     new spell_ooze_zap();
     new spell_ooze_zap_channel_end();
