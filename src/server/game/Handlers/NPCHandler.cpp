@@ -41,6 +41,8 @@
 #include "MailPackets.h"
 #include "Garrison.h"
 #include "GarrisonPackets.h"
+#include <algorithm>
+#include <tuple>
 
 void WorldSession::HandleTabardVendorActivate(WorldPackets::NPC::Hello& packet)
 {
@@ -141,10 +143,19 @@ void WorldSession::SendTrainerList(ObjectGuid const& guid, std::string const& st
     // reputation discount
     float fDiscountMod = _player->GetReputationPriceDiscount(unit);
 
-    packet.Spells.reserve(trainer_spells->spellList.size());
-    for (const auto & itr : trainer_spells->spellList)
+    // the spell list is unordered: the client shows the spells as sent, so they go by rank (skill, then level)
+    std::vector<TrainerSpell const*> sortedSpells;
+    sortedSpells.reserve(trainer_spells->spellList.size());
+    for (auto const& itr : trainer_spells->spellList)
+        sortedSpells.push_back(&itr.second);
+    std::sort(sortedSpells.begin(), sortedSpells.end(), [](TrainerSpell const* a, TrainerSpell const* b)
     {
-        TrainerSpell const* tSpell = &itr.second;
+        return std::tie(a->reqSkillValue, a->reqLevel, a->spell) < std::tie(b->reqSkillValue, b->reqLevel, b->spell);
+    });
+
+    packet.Spells.reserve(sortedSpells.size());
+    for (TrainerSpell const* tSpell : sortedSpells)
+    {
 
         bool valid = true;
         for (auto i : tSpell->learnedSpell)
