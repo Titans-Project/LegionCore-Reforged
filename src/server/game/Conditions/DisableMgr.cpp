@@ -102,7 +102,7 @@ namespace
         return data;
     }
 
-    // Quests that only live for a span of tiers: the legendary upgrade of each raid tier
+    // Quests that only live for a span of tiers, for the tiers without content scripts (sql/optional)
     struct TierQuest
     {
         uint32 QuestId;
@@ -116,6 +116,12 @@ namespace
         { 45353, PATCH_7_1_5, PATCH_7_2   },
         { 47790, PATCH_7_2_5, PATCH_7_2_5 },  // Unsettled Power, legendaries to 970
         { 47791, PATCH_7_2_5, PATCH_7_2_5 },
+        { 49981, PATCH_7_3_5, PATCH_7_3_5 },  // Silithus, the Wound: Witness to the Wound
+        { 49982, PATCH_7_3_5, PATCH_7_3_5 },
+        { 50049, PATCH_7_3_5, PATCH_7_3_5 },  // The Speaker's Perspective
+        { 50055, PATCH_7_3_5, PATCH_7_3_5 },
+        { 50056, PATCH_7_3_5, PATCH_7_3_5 },  // The Speaker's Call (Alliance, then Horde)
+        { 50300, PATCH_7_3_5, PATCH_7_3_5 },
     };
 
     uint32 LoadTierQuests()
