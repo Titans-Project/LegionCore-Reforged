@@ -1,20 +1,16 @@
-/*
- * Copyright (C) 2008-2012 TrinityCore <http://www.trinitycore.org/>
- * Copyright (C) 2005-2009 MaNGOS <http://getmangos.com/>
- *
- * This program is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation; either version 2 of the License, or (at your
- * option) any later version.
- *
- * This program is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
- * more details.
- *
- * You should have received a copy of the GNU General Public License along
- * with this program. If not, see <http://www.gnu.org/licenses/>.
- */
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///   Copyright 2008-2012 TrinityCore    ///
+///   <http://www.trinitycore.org/>      ///
+///   Copyright 2005-2009 MaNGOS         ///
+///   <http://getmangos.com/>            ///
+///                                      ///
+////////////////////////////////////////////
 
 #include "DisableMgr.h"
 #include "Config.h"
@@ -25,6 +21,7 @@
 #include "DatabaseEnv.h"
 #include "Group.h"
 #include "QuestData.h"
+#include "World.h"
 
 namespace DisableMgr
 {
@@ -84,15 +81,16 @@ namespace
         char const* Name;
         uint32 MapId;
         std::vector<uint32> Wings;                              // Raid Finder LFGDungeons, in order
+        uint32 Patch;                                           // the Game.Patch tier that brings it
     };
 
     std::vector<RaidOpening> const RaidOpenings =
     {
-        { "EmeraldNightmare", 1520, { 1287, 1288, 1289 } },
-        { "TrialOfValor",     1648, { 1411 } },
-        { "Nighthold",        1530, { 1290, 1291, 1292, 1293 } },
-        { "TombOfSargeras",   1676, { 1494, 1495, 1496, 1497 } },
-        { "Antorus",          1712, { 1610, 1611, 1612, 1613 } },
+        { "EmeraldNightmare", 1520, { 1287, 1288, 1289 },       PATCH_7_0   },
+        { "TrialOfValor",     1648, { 1411 },                   PATCH_7_1   },
+        { "Nighthold",        1530, { 1290, 1291, 1292, 1293 }, PATCH_7_1_5 },
+        { "TombOfSargeras",   1676, { 1494, 1495, 1496, 1497 }, PATCH_7_2   },
+        { "Antorus",          1712, { 1610, 1611, 1612, 1613 }, PATCH_7_3   },
     };
 
     DisableData& AddDisable(DisableType type, uint32 entry)
@@ -110,6 +108,21 @@ namespace
         uint32 count = 0;
         for (RaidOpening const& raid : RaidOpenings)
         {
+            // a raid of a tier not open yet stays shut, whatever its settings say
+            if (sWorld->getIntConfig(CONFIG_LEGION_ENABLED_PATCH) < raid.Patch)
+            {
+                for (uint32 wing : raid.Wings)
+                {
+                    if (m_DisableMap[DISABLE_TYPE_LFG].count(wing))
+                        continue;
+                    AddDisable(DISABLE_TYPE_LFG, wing).flags = 0;
+                    ++count;
+                }
+                AddDisable(DISABLE_TYPE_MAP, raid.MapId).flags = 0;   // 0 closes the whole map
+                ++count;
+                continue;
+            }
+
             std::string const prefix = std::string("Raid.") + raid.Name + ".";
 
             uint8 closed = 0;

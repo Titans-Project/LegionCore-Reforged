@@ -6,8 +6,9 @@ DELETE FROM disables WHERE sourceType = 2 AND entry IN (1669, 1753);
 -- enable quest 47221/47835/48506/48507 The Hand of Fate (starting quest of 7.3 content)
 -- enable quest 47867/47222 Two If By Sea (followup quest from: The Hand of Fate)
 -- enable quest 47223 Light's Exodus (here Alliance/Horde converges, block just to be sure)
--- enable quest 48639/48642 Emissary quests from Army of the Light and Argussian Reach (7.3 factions) 
-DELETE FROM disables WHERE sourceType = 1 AND entry IN (47221, 47835, 48506, 48507, 47867, 47222, 47223, 48639, 48642);
+-- enable quest 48639/48642 Emissary quests from Army of the Light and Argussian Reach (7.3 factions)
+-- enable quest 48641 Emissary quest from the Armies of Legionfall (added with 7.3)
+DELETE FROM disables WHERE sourceType = 1 AND entry IN (47221, 47835, 48506, 48507, 47867, 47222, 47223, 48639, 48642, 48641);
 
 -- enable quest 49929/49930 The Call for Allies (start of the allied races, offered in Dalaran at level 110)
 DELETE FROM disables WHERE sourceType = 1 AND entry IN (49929, 49930);

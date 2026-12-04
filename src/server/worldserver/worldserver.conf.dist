@@ -19,8 +19,8 @@ Game.Build.Version = 26972
 #    Game.Patch
 #        Active Legion content tier. Each patch is its own tier: it drives the currencies, the
 #        item level caps, the Artifact Knowledge cap, and the quests and zones of each tier (see
-#        Game.Patch.ContentScripts). Raids do not depend on it: they open with the RAID OPENING
-#        section.
+#        Game.Patch.ContentScripts). A raid stays closed below its tier; above, the RAID OPENING
+#        section opens it difficulty by difficulty.
 #            1 - 7.0    The Emerald Nightmare
 #            2 - 7.1    Trial of Valor
 #            3 - 7.1.5  The Nighthold

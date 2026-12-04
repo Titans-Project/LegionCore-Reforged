@@ -9,8 +9,9 @@ INSERT INTO disables (`sourceType`, `entry`, `comment`) VALUES
 -- disable quest 47221/47835/48506/48507 The Hand of Fate (starting quest of 7.3 content)
 -- disable quest 47867/47222 Two If By Sea (followup quest from: The Hand of Fate)
 -- disable quest 47223 Light's Exodus (here Alliance/Horde converges, block just to be sure)
--- disable quest 48639/48642 Emissary quests from Army of the Light and Argussian Reach (7.3 factions) 
-DELETE FROM disables WHERE sourceType = 1 AND entry IN (47221, 47835, 48506, 48507, 47867, 47222, 47223, 48639, 48642);
+-- disable quest 48639/48642 Emissary quests from Army of the Light and Argussian Reach (7.3 factions)
+-- disable quest 48641 Emissary quest from the Armies of Legionfall (added with 7.3)
+DELETE FROM disables WHERE sourceType = 1 AND entry IN (47221, 47835, 48506, 48507, 47867, 47222, 47223, 48639, 48642, 48641);
 INSERT INTO disables (`sourceType`, `entry`, `comment`) VALUES
 (1, 47221, '7.3 content - The Hand of Fate'),
 (1, 47835, '7.3 content - The Hand of Fate'),
@@ -20,7 +21,8 @@ INSERT INTO disables (`sourceType`, `entry`, `comment`) VALUES
 (1, 47222, '7.3 content - Two If By Sea'),
 (1, 47223, '7.3 content - Lights Exodus'),
 (1, 48639, '7.3 content - Army of the Light Emissary quest'),
-(1, 48642, '7.3 content - Argussian Reach Emissary quest');
+(1, 48642, '7.3 content - Argussian Reach Emissary quest'),
+(1, 48641, '7.3 content - Armies of Legionfall Emissary quest');
 
 -- disable quest 49929/49930 The Call for Allies (offered in Dalaran at level 110: start of the allied races,
 -- whose recruitment asks for the Argussian Reach and the Army of the Light; A Choice of Allies follows it)
