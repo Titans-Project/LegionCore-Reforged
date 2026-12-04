@@ -25,10 +25,11 @@ The core descends from LegionCore 7.3.5, built on the 2020 UWOW source, itself d
 
 ## What is different
 
-- **Progressive tiers, if you want them**: a realm can relive Legion patch by patch, from 7.0 to 7.3, with currencies, item levels, quests and zones following the active patch. It is an option: by default the realm runs the full 7.3.5 content.
-- **Raids released at your own pace**: each raid, difficulty and LFR wing can be opened on its own.
-- **Gear that keeps its value**: during the expansion, Blizzard kept raising dungeon item levels as a catch-up. Dungeons keep their launch item levels here, so raiding stays the main source of gear. A catch-up mode can still be turned on for events.
+- **Progressive tiers, if you want them**: a realm can relive Legion patch by patch, from 7.0 to 7.3.5, with content, currencies, item levels, quests and zones following the active patch. It is an option: by default the realm runs the full 7.3.5 content.
+- **Raids released at your own pace**: a raid stays closed until its tier is open, then each difficulty and LFR wing can be opened on its own.
 - **Artifact Knowledge back to its 7.0 design**: the late-patch boosts made Artifact Power explode and unbalanced the game. Knowledge follows the original pace, with an optional weekly Knowledge book.
+- **Wakening Essence gains back to their earlier value**: patch 7.3.5 multiplied the gains by six. They stay at the earlier amounts, and prices do not change.
+- **Damage variance**: a small random spread on each hit, for players and creatures, in PvE and PvP. It arrived with the 8.x updates and can be adjusted or turned off.
 - **Quality of life**: small improvements that stay within what Legion could have shipped.
 
 ## Contributing
