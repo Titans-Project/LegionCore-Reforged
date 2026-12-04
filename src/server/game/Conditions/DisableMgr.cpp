@@ -102,6 +102,37 @@ namespace
         return data;
     }
 
+    // Quests that only live for a span of tiers: the legendary upgrade of each raid tier
+    struct TierQuest
+    {
+        uint32 QuestId;
+        uint32 FirstPatch;
+        uint32 LastPatch;
+    };
+
+    TierQuest const TierQuests[] =
+    {
+        { 45352, PATCH_7_1_5, PATCH_7_2   },  // Touch of a Titan, legendaries to 940
+        { 45353, PATCH_7_1_5, PATCH_7_2   },
+        { 47790, PATCH_7_2_5, PATCH_7_2_5 },  // Unsettled Power, legendaries to 970
+        { 47791, PATCH_7_2_5, PATCH_7_2_5 },
+    };
+
+    uint32 LoadTierQuests()
+    {
+        uint32 count = 0;
+        uint32 const patch = sWorld->getIntConfig(CONFIG_LEGION_ENABLED_PATCH);
+        for (TierQuest const& quest : TierQuests)
+        {
+            if ((patch >= quest.FirstPatch && patch <= quest.LastPatch) || m_DisableMap[DISABLE_TYPE_QUEST].count(quest.QuestId))
+                continue;
+            AddDisable(DISABLE_TYPE_QUEST, quest.QuestId).flags = 0;
+            ++count;
+        }
+
+        return count;
+    }
+
     // Raid.* settings of worldserver.conf, on top of the `disables` rows: closed as soon as either closes
     uint32 LoadRaidOpenings()
     {
@@ -183,6 +214,7 @@ void LoadDisables()
     {
         TC_LOG_INFO("server.loading", ">> Loaded 0 disables. DB table `disables` is empty!");
         TC_LOG_INFO("server.loading", ">> Loaded %u raid closures from worldserver.conf", LoadRaidOpenings());
+        TC_LOG_INFO("server.loading", ">> Loaded %u quest closures from Game.Patch", LoadTierQuests());
         return;
     }
 
@@ -392,6 +424,7 @@ void LoadDisables()
 
     TC_LOG_INFO("server.loading", ">> Loaded %u disables in %u ms", total_count, GetMSTimeDiffToNow(oldMSTime));
     TC_LOG_INFO("server.loading", ">> Loaded %u raid closures from worldserver.conf", LoadRaidOpenings());
+    TC_LOG_INFO("server.loading", ">> Loaded %u quest closures from Game.Patch", LoadTierQuests());
 
 }
 

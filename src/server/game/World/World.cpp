@@ -1585,7 +1585,8 @@ void World::LoadConfigSettings(bool reload)
     if (m_int_configs[CONFIG_LEGION_ENABLED_PATCH] <= PATCH_7_1_5)
     {
         m_int_configs[CONFIG_ITEM_LEGENDARY_LIMIT] = sConfigMgr->GetIntDefault("Item.LegendaryLimit", 144439);
-        m_int_configs[CONFIG_ITEM_LEGENDARY_LEVEL] = sConfigMgr->GetIntDefault("Item.LegendaryLevel", 895);
+        m_int_configs[CONFIG_ITEM_LEGENDARY_LEVEL] = sConfigMgr->GetIntDefault("Item.LegendaryLevel",
+            m_int_configs[CONFIG_LEGION_ENABLED_PATCH] == PATCH_7_0 ? 895 : m_int_configs[CONFIG_LEGION_ENABLED_PATCH] == PATCH_7_1 ? 910 : 940);
 
         m_int_configs[CONFIG_OBLITERUM_LEVEL_START] = sConfigMgr->GetIntDefault("Obliterum.LevelStart", 815);
         m_int_configs[CONFIG_OBLITERUM_LEVEL_MIN] = sConfigMgr->GetIntDefault("Obliterum.LevelMin", 815);
@@ -1608,10 +1609,10 @@ void World::LoadConfigSettings(bool reload)
         {
         }
     }
-    else if (m_int_configs[CONFIG_LEGION_ENABLED_PATCH] == PATCH_7_2)        // Tomb of Sargeras
+    else if (m_int_configs[CONFIG_LEGION_ENABLED_PATCH] <= PATCH_7_2_5)   // Tomb of Sargeras
     {
         m_int_configs[CONFIG_ITEM_LEGENDARY_LIMIT] = sConfigMgr->GetIntDefault("Item.LegendaryLimit", 147910);
-        m_int_configs[CONFIG_ITEM_LEGENDARY_LEVEL] = sConfigMgr->GetIntDefault("Item.LegendaryLevel", 970);
+        m_int_configs[CONFIG_ITEM_LEGENDARY_LEVEL] = sConfigMgr->GetIntDefault("Item.LegendaryLevel", m_int_configs[CONFIG_LEGION_ENABLED_PATCH] == PATCH_7_2 ? 940 : 970);
 
         m_int_configs[CONFIG_OBLITERUM_LEVEL_START] = sConfigMgr->GetIntDefault("Obliterum.LevelStart", 835);
         m_int_configs[CONFIG_OBLITERUM_LEVEL_MIN] = sConfigMgr->GetIntDefault("Obliterum.LevelMin", 835);

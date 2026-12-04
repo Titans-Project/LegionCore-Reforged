@@ -15542,6 +15542,8 @@ Item* Player::StoreNewItem(ItemPosCountVec const& dest, uint32 itemID, bool upda
     if (!item)
         return nullptr;
 
+    item->UpgradeLegendary(true);
+
     if (item->GetTemplate()->IsLegendaryLoot())
         AllLegendarys.insert(item->GetEntry());
 

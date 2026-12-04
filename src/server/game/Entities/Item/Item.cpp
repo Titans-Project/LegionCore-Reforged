@@ -1,20 +1,16 @@
-/*
- * Copyright (C) 2008-2012 TrinityCore <http://www.trinitycore.org/>
- * Copyright (C) 2005-2009 MaNGOS <http://getmangos.com/>
- *
- * This program is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation; either version 2 of the License, or (at your
- * option) any later version.
- *
- * This program is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
- * more details.
- *
- * You should have received a copy of the GNU General Public License along
- * with this program. If not, see <http://www.gnu.org/licenses/>.
- */
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///   Copyright 2008-2012 TrinityCore    ///
+///   <http://www.trinitycore.org/>      ///
+///   Copyright 2005-2009 MaNGOS         ///
+///   <http://getmangos.com/>            ///
+///                                      ///
+////////////////////////////////////////////
 
 #include "ArtifactPackets.h"
 #include "CollectionMgr.h"
@@ -3479,7 +3475,7 @@ uint8 Item::GetOwnerLevel() const
     return m_ownerLevel;
 }
 
-void Item::UpgradeLegendary()
+void Item::UpgradeLegendary(bool newItem /*= false*/)
 {
     ItemTemplate const* proto = GetTemplate();
     if (!proto)
@@ -3492,28 +3488,18 @@ void Item::UpgradeLegendary()
     if (!proto->IsLegionLegendary())
         return;
 
-    if (GetItemLevel(GetOwnerLevel()) < sWorld->getIntConfig(CONFIG_ITEM_LEGENDARY_LEVEL)) // Only for legendary item from 7.0.3
+    // The open tier sets the item level of the legendaries: a new one takes it exactly (the 7.3.5 client
+    // data would drop it at 1000). An older one only gets the free 895 to 910 step of 7.1; above, the
+    // upgrade quests and Vridiel's essences take over.
+    int32 const tierLevel = int32(sWorld->getIntConfig(CONFIG_ITEM_LEGENDARY_LEVEL));
+    int32 const target = newItem ? tierLevel : std::min(tierLevel, 910);
+    int32 const current = int32(GetItemLevel(GetOwnerLevel()));
+    if (current == target || (!newItem && current > target))
+        return;
+
+    if (uint32 const levelBonus = sDB2Manager.GetItemBonusListForItemLevelDelta(int16(target - current)))
     {
-        std::set<uint32> bonusListID;
-        for (uint32 bonusID : GetDynamicValues(ITEM_DYNAMIC_FIELD_BONUS_LIST_IDS))
-            bonusListID.insert(bonusID);
-
-        bonusListID.insert(3459);
-        if (sWorld->getIntConfig(CONFIG_ITEM_LEGENDARY_LEVEL) == 940)
-            bonusListID.insert(3530); // Upgrade Legendary item to 940 ilevel
-
-        if (sWorld->getIntConfig(CONFIG_ITEM_LEGENDARY_LEVEL) == 970)
-        {
-            bonusListID.erase(3530); // Upgrade Legendary item to 940 ilevel
-            bonusListID.insert(3570); // Upgrade Legendary item to 970 ilevel
-        }
-
-        ClearDynamicValue(ITEM_DYNAMIC_FIELD_BONUS_LIST_IDS);
-        _bonusData.Initialize(GetTemplate());
-
-        for (uint32 bonusID : bonusListID)
-            AddBonuses(bonusID);
-
+        AddBonuses(levelBonus);
         SetState(ITEM_CHANGED, GetOwner());
     }
 }
