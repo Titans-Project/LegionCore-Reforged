@@ -259,7 +259,7 @@ public:
 ## npc_brewfest_ram_master
 ####*/
 #define GOSSIP_ITEM_RAM             "Do you have additional work?"
-#define GOSSIP_ITEM_RAM_REINS       "Give me another Ram Racing Reins"
+#define GOSSIP_ITEM_RAM_REINS 74294 // May I have another racing ram?
 #define SPELL_BREWFEST_SUMMON_RAM   43720
 
 class npc_brewfest_ram_master : public CreatureScript
@@ -289,7 +289,7 @@ public:
             if ((pPlayer->GetQuestRewardStatus(QUEST_THERE_AND_BACK_AGAIN_A) 
                 || pPlayer->GetQuestRewardStatus(QUEST_THERE_AND_BACK_AGAIN_H))
                 && !pPlayer->HasItemCount(33306,1,true))
-            pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_ITEM_RAM_REINS, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+2);
+            pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_ITEM_RAM_REINS, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+2);
 
 
 
