@@ -15042,6 +15042,17 @@ void Unit::SetInCombatState(Unit* enemy, bool PvP)
     UpdatePowerState();
     SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IN_COMBAT);
 
+    // A pet that engages brings its owner into the fight, and the enemy keeps the owner on its threat list,
+    // so that it turns on the owner instead of leaving once the pet falls
+    if (enemy && IsCreature() && IsControlledByPlayer())
+        if (Unit* owner = GetCharmerOrOwner())
+            if (owner != enemy && owner->IsAlive())
+            {
+                owner->SetInCombatWith(enemy);
+                if (enemy->CanHaveThreatList() && enemy->IsValidAttackTarget(owner))
+                    enemy->AddThreat(owner, 0.0f);
+            }
+
     if (Creature* creature = ToCreature())
     {
         // Set home position at place of engaging combat for escorted creatures
