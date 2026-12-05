@@ -1,0 +1,33 @@
+-- Spawns back on their original positions: Lion's Pride Inn and forge of Goldshire, Ashenvale, Darkshore, Mount Hyjal, Uldum
+
+UPDATE `creature` SET `position_x` = -9466.99, `position_y` = -4.534, `position_z` = 57.033, `orientation` = 1.64061 WHERE `guid` = 102159 AND `id` = 1430;
+UPDATE `creature` SET `position_x` = -9466.42, `position_y` = 0.0613, `position_z` = 57.0335, `orientation` = 6.12611 WHERE `guid` = 102160 AND `id` = 3935;
+UPDATE `creature` SET `position_x` = -9465.29, `position_y` = 9.6331, `position_z` = 57.1459, `orientation` = 1.44862 WHERE `guid` = 102161 AND `id` = 151;
+UPDATE `creature` SET `position_x` = -9459.98, `position_y` = 8.4114, `position_z` = 57.1459, `orientation` = 1.46608 WHERE `guid` = 102164 AND `id` = 465;
+UPDATE `creature` SET `position_x` = -9471.94, `position_y` = 27.4077, `position_z` = 56.4228, `orientation` = 5.58505 WHERE `guid` = 102165 AND `id` = 6778;
+UPDATE `creature` SET `position_x` = -9462.66, `position_y` = 16.1915, `position_z` = 57.0459, `orientation` = 3.03687 WHERE `guid` = 102166 AND `id` = 295;
+UPDATE `creature` SET `position_x` = -9460.3, `position_y` = 31.9389, `position_z` = 57.0494, `orientation` = 2.98451 WHERE `guid` = 102170 AND `id` = 253;
+UPDATE `creature` SET `position_x` = -9464.16, `position_y` = 87.8281, `position_z` = 58.3437, `orientation` = 4.62169 WHERE `guid` = 102189 AND `id` = 2046;
+UPDATE `creature` SET `position_x` = -9456.65, `position_y` = 87.8553, `position_z` = 58.4271, `orientation` = 2.40855 WHERE `guid` = 102190 AND `id` = 514;
+UPDATE `creature` SET `position_x` = -9464.4, `position_y` = 94.0174, `position_z` = 58.3437, `orientation` = 4.19644 WHERE `guid` = 102191 AND `id` = 54;
+UPDATE `creature` SET `position_x` = 2743.75, `position_y` = 683.304, `position_z` = 104.479, `orientation` = 4.39695 WHERE `guid` = 111497 AND `id` = 24734;
+UPDATE `creature` SET `position_x` = 7397.62, `position_y` = -295.612, `position_z` = 5.0348, `orientation` = 3.14159 WHERE `guid` = 121439 AND `id` = 32969;
+UPDATE `creature` SET `position_x` = 7433.98, `position_y` = -272.207, `position_z` = 12.8508, `orientation` = 0.10472 WHERE `guid` = 121460 AND `id` = 32969;
+UPDATE `creature` SET `position_x` = 6412.28, `position_y` = 563.395, `position_z` = 13.1567, `orientation` = 0.50122 WHERE `guid` = 121509 AND `id` = 32985;
+UPDATE `creature` SET `position_x` = 6434.3, `position_y` = 379.172, `position_z` = 13.699, `orientation` = 1.98968 WHERE `guid` = 121547 AND `id` = 32988;
+UPDATE `creature` SET `position_x` = 6380.39, `position_y` = 570.068, `position_z` = 7.4189, `orientation` = 1.3439 WHERE `guid` = 121548 AND `id` = 32989;
+UPDATE `creature` SET `position_x` = 6573.24, `position_y` = 486.342, `position_z` = 0.9593, `orientation` = 3.49066 WHERE `guid` = 121549 AND `id` = 32990;
+UPDATE `creature` SET `position_x` = 6417.68, `position_y` = 525.25, `position_z` = 24.1469, `orientation` = 4.81711 WHERE `guid` = 121584 AND `id` = 33035;
+UPDATE `creature` SET `position_x` = 6474.35, `position_y` = 724.327, `position_z` = 54.4002, `orientation` = 4.41568 WHERE `guid` = 121594 AND `id` = 33041;
+UPDATE `creature` SET `position_x` = 6393.33, `position_y` = 522.533, `position_z` = 32.6061, `orientation` = 0.34907 WHERE `guid` = 121856 AND `id` = 33232;
+UPDATE `creature` SET `position_x` = 7480.83, `position_y` = -230.857, `position_z` = 2.8388, `orientation` = 2.50669 WHERE `guid` = 122115 AND `id` = 33864;
+UPDATE `gameobject` SET `position_x` = 6434.57, `position_y` = 379.13, `position_z` = 13.5946, `orientation` = 4.95674 WHERE `guid` = 37860 AND `id` = 194112;
+UPDATE `gameobject` SET `position_x` = 6572.98, `position_y` = 486.276, `position_z` = 0.9083, `orientation` = 2.65289 WHERE `guid` = 37861 AND `id` = 194112;
+UPDATE `creature` SET `position_x` = 4920.99, `position_y` = -2467.97, `position_z` = 1441.24, `orientation` = 0.1977 WHERE `guid` = 146965 AND `id` = 41027;
+UPDATE `creature` SET `position_x` = 4939.36, `position_y` = -2530.77, `position_z` = 1433.51, `orientation` = 0.00135 WHERE `guid` = 146975 AND `id` = 41027;
+UPDATE `creature` SET `position_x` = 4931.01, `position_y` = -2549.23, `position_z` = 1432.76, `orientation` = 3.82624 WHERE `guid` = 146979 AND `id` = 41027;
+UPDATE `creature` SET `position_x` = -11238.2, `position_y` = -1228.23, `position_z` = 0.4691, `orientation` = 6.23291 WHERE `guid` = 191364 AND `id` = 51712;
+UPDATE `creature` SET `position_x` = -11119.1, `position_y` = -1174.28, `position_z` = 9.3721, `orientation` = 3.74603 WHERE `guid` = 191496 AND `id` = 51712;
+UPDATE `creature` SET `position_x` = -11335.9, `position_y` = -1152.39, `position_z` = 4.2003, `orientation` = 1.52359 WHERE `guid` = 191641 AND `id` = 51712;
+UPDATE `creature` SET `position_x` = -11440.7, `position_y` = -1189.44, `position_z` = -2.0006, `orientation` = 3.5099 WHERE `guid` = 191674 AND `id` = 46279;
+UPDATE `creature` SET `position_x` = -11446.2, `position_y` = -1187.01, `position_z` = -0.0417, `orientation` = 3.39039 WHERE `guid` = 191701 AND `id` = 46279;
