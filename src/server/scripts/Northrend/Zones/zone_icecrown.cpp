@@ -146,7 +146,6 @@ enum eSquireDavid
     GOSSIP_TEXTID_SQUIRE                                = 14407
 };
 
-#define GOSSIP_SQUIRE_ITEM_1 "I am ready to fight!"
 #define GOSSIP_SQUIRE_ITEM_2 34377 // How do the Argent Crusade riders fight?
 
 class npc_squire_david : public CreatureScript
@@ -876,7 +875,6 @@ enum eSquireDanny
     GOSSIP_TEXTID_SQUIRE_DANNY = 14407
 };
 
-#define GOSSIP_SQUIRE_ITEM_1 "I am ready to fight!"
 #define GOSSIP_SQUIRE_ITEM_2 34377 // How do the Argent Crusade riders fight?
 
 class npc_squire_danny : public CreatureScript
