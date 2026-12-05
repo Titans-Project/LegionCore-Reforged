@@ -61,8 +61,6 @@ void PetAI::InitializeAI()
             Unit* owner = me->GetCharmerOrOwner();
             if (me->Attack(victim, !me->GetCasterPet()))
             {
-                if (owner && !owner->isInCombat())
-                    owner->SetInCombatWith(victim);
 
                 if (CharmInfo* charmInfo = me->GetCharmInfo())
                 {
@@ -118,6 +116,12 @@ void PetAI::UpdateAI(uint32 diff)
 
     Unit* owner = me->GetCharmerOrOwner();
 
+    // a spell on its way to an enemy that died stops there, instead of being finished at the corpse
+    if (Spell* spell = me->GetCurrentSpell(CURRENT_GENERIC_SPELL))
+        if (Unit* target = spell->m_targets.GetUnitTarget())
+            if (!target->IsAlive() && !spell->GetSpellInfo()->IsPositive())
+                me->InterruptNonMeleeSpells(false);
+
     if (m_updateAlliesTimer <= diff)
         // UpdateAllies self set update timer
         UpdateAllies();
@@ -146,7 +150,8 @@ void PetAI::UpdateAI(uint32 diff)
             return;
         }
 
-        if (owner && !owner->isInCombat())
+        // the owner joins the fight once the pet is really in it: a caster pet sent to attack is not yet, while it casts
+        if (owner && !owner->isInCombat() && me->isInCombat())
             owner->SetInCombatWith(me->getVictim());
 
         if (!me->GetCasterPet())
@@ -390,9 +395,6 @@ void PetAI::AttackStart(Unit* target)
     if (!CanAttack(target))
         return;
 
-    if (Unit* owner = me->GetOwner())
-        owner->SetInCombatWith(target);
-
     DoAttack(target, true);
 }
 
@@ -630,6 +632,10 @@ bool PetAI::CanAttack(Unit* target)
     // From this point on, pet will always be either aggressive or defensive
 
     // Stay or Move To - can attack if target is within range or commanded to
+    // on its way to a Move To point the pet obeys, instead of turning on whatever attacks it
+    if (me->GetCharmInfo()->HasCommandState(COMMAND_MOVE_TO) && me->GetMotionMaster()->GetCurrentMovementGeneratorType() == POINT_MOTION_TYPE)
+        return me->GetCharmInfo()->IsCommandAttack();
+
     if (me->GetCharmInfo()->HasCommandState(COMMAND_STAY) || me->GetCharmInfo()->HasCommandState(COMMAND_MOVE_TO))
         return (me->IsWithinMeleeRange(target, me->GetAttackDist()) || me->GetCharmInfo()->IsCommandAttack());
 

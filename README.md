@@ -19,20 +19,15 @@
 
 Legion 7.3.5 is gone from the official servers. **LegionCore - Reforged brings it back** and keeps it as close as possible to the original.
 
-The core has been modernized, and it is more stable and cleaner: thousands of errors and dozens of crashes fixed, and dead code removed, for a much more stable server and a cleaner code base.
-
 The core descends from LegionCore 7.3.5, built on the 2020 UWOW source, itself derived from an early [TrinityCore](https://github.com/TrinityCore/TrinityCore).
+
+The core has been modernized, and it is more stable and cleaner: thousands of errors and dozens of crashes fixed, and dead code removed, for a much more stable server and a cleaner code base.
 
 ## What is different
 
-The details of every difference are in the [Information tab](https://titans-project.github.io/#info) of the development tracker.
+A few things differ from retail on purpose, and everything is explained in the Information page of the development tracker.
 
-- **Progressive tiers, if you want them**: a realm can relive Legion patch by patch, from 7.0 to 7.3.5, with content, currencies, item levels, quests and zones following the active patch. It is an option: by default the realm runs the full 7.3.5 content.
-- **Raids released at your own pace**: a raid stays closed until its tier is open, then each difficulty and LFR wing can be opened on its own.
-- **Artifact Knowledge back to its 7.0 design**: the late-patch boosts made Artifact Power explode and unbalanced the game. Knowledge follows the original pace, with an optional weekly Knowledge book.
-- **Wakening Essence gains back to their earlier value**: patch 7.3.5 multiplied the gains by six. They stay at the earlier amounts, and prices do not change.
-- **Damage variance**: a small random spread on each hit, for players and creatures, in PvE and PvP. It arrived with the 8.x updates and can be adjusted or turned off.
-- **Quality of life**: small improvements that stay within what Legion could have shipped.
+👉 **[Information](https://titans-project.github.io/#info)**
 
 ## Content status
 
