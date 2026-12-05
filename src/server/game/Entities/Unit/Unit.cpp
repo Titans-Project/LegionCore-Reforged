@@ -8903,49 +8903,31 @@ bool Unit::HandleDummyAuraProc(Unit* victim, DamageInfo* dmgInfoProc, AuraEffect
                     else if (AuraEffect* auraEff = warlock->GetAuraEffect(108370, EFFECT_1))
                         capPct = auraEff->GetAmount();
 
-                    int32 hasabsorb = 0;
-                    basepoints0 = CalculatePct(damage, triggerAmount);
+                    float gain = CalculatePct(damage, triggerAmount);
 
                     Unit::AuraEffectList const& mAbsorbtionPercent = warlock->GetAuraEffectsByType(SPELL_AURA_MOD_ABSORB_AMOUNT);
                     for (Unit::AuraEffectList::const_iterator i = mAbsorbtionPercent.begin(); i != mAbsorbtionPercent.end(); ++i)
-                        AddPct(basepoints0, (*i)->GetAmount());
+                        AddPct(gain, (*i)->GetAmount());
+
+                    // a single shield per unit, whoever raised it: one per caster (the warlock, his pet, a Doomguard) added up past the cap
+                    auto raiseShield = [triggered_spell_id, capPct](Unit* target, float add)
+                    {
+                        target->AddDelayedEvent(10, [target, add, triggered_spell_id, capPct]() -> void
+                        {
+                            float current = 0.0f;
+                            for (AuraEffect const* eff : target->GetAuraEffectsByType(SPELL_AURA_SCHOOL_ABSORB))
+                                if (eff->GetId() == triggered_spell_id)
+                                    current += eff->GetAmount();
+
+                            float const amount = std::min(current + add, float(target->CountPctFromMaxHealth(capPct)));
+                            target->RemoveAurasDueToSpell(triggered_spell_id);
+                            target->CastCustomSpell(target, triggered_spell_id, &amount, nullptr, nullptr, true);
+                        });
+                    };
 
                     if (pet)
-                    {
-                        if (AuraEffect* auraEff = pet->GetAuraEffect(triggered_spell_id, EFFECT_0))
-                            hasabsorb = auraEff->GetAmount();
-
-                        float maxAbsorb = pet->CountPctFromMaxHealth(capPct);
-                        float bp0 = basepoints0 + hasabsorb;
-
-                        if (bp0 > maxAbsorb)
-                            bp0 = maxAbsorb;
-
-                        float const cappedAbsorb = bp0;     // the capped value, not the raw one
-                        pet->AddDelayedEvent(10, [cappedAbsorb, triggered_spell_id, pet]() -> void
-                        {
-                            if (!pet)
-                                return;
-                            pet->CastCustomSpell(pet, triggered_spell_id, &cappedAbsorb, nullptr, nullptr, true);
-                        });
-                        hasabsorb = 0;
-                    }
-
-                    if (AuraEffect* auraEff = warlock->GetAuraEffect(triggered_spell_id, EFFECT_0))
-                        hasabsorb = auraEff->GetAmount();
-
-                    float maxAbsorb = warlock->CountPctFromMaxHealth(capPct);
-                    basepoints0 += hasabsorb;
-
-                    if (basepoints0 > maxAbsorb)
-                        basepoints0 = maxAbsorb;
-
-                    warlock->AddDelayedEvent(10, [basepoints0, triggered_spell_id, warlock]() -> void
-                    {
-                        if (!warlock)
-                            return;
-                        warlock->CastCustomSpell(warlock, triggered_spell_id, &basepoints0, nullptr, nullptr, true);
-                    });
+                        raiseShield(pet, gain);
+                    raiseShield(warlock, gain);
                     return true;
                 }
             }

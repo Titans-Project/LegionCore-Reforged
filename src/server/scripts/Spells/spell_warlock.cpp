@@ -1134,41 +1134,23 @@ class spell_warl_demon_skin : public SpellScriptLoader
                             maxPerc = eff->GetAmount();
                     }
 
+                    // a single shield per unit, whoever raised it: one per caster added up past the cap
+                    auto raiseShield = [triggered_spell_id, addAbsorb, maxPerc](Unit* target)
+                    {
+                        float current = 0.0f;
+                        for (AuraEffect const* eff : target->GetAuraEffectsByType(SPELL_AURA_SCHOOL_ABSORB))
+                            if (eff->GetId() == uint32(triggered_spell_id))
+                                current += eff->GetAmount();
+
+                        float const amount = std::min(current + addAbsorb, float(target->CountPctFromMaxHealth(maxPerc)));
+                        target->RemoveAurasDueToSpell(triggered_spell_id);
+                        target->CastCustomSpell(target, triggered_spell_id, &amount, NULL, NULL, true);
+                    };
+
                     if (Player* plr = caster->ToPlayer())
-                    {
                         if (Unit* pet = plr->GetPet())
-                        {
-                            if (AuraEffect* auraEff = pet->GetAuraEffect(triggered_spell_id, EFFECT_0))
-                            {
-                                float maxAbsorb = pet->CountPctFromMaxHealth(maxPerc);
-                                float allAbsorb = auraEff->GetAmount() + addAbsorb;
-
-                                if (allAbsorb > maxAbsorb)
-                                    allAbsorb = maxAbsorb;
-
-                                auraEff->SetAmount(allAbsorb);
-                            }
-                            else
-                            {
-                                pet->CastCustomSpell(pet, triggered_spell_id, &addAbsorb, NULL, NULL, true);
-                            }
-                        }
-                    }
-
-                    if (AuraEffect* auraEff = caster->GetAuraEffect(triggered_spell_id, EFFECT_0))
-                    {
-                        float maxAbsorb = caster->CountPctFromMaxHealth(maxPerc);
-                        float allAbsorb = auraEff->GetAmount() + addAbsorb;
-
-                        if (allAbsorb > maxAbsorb)
-                            allAbsorb = maxAbsorb;
-
-                        auraEff->SetAmount(allAbsorb);
-                    }
-                    else
-                    {
-                        caster->CastCustomSpell(caster, triggered_spell_id, &addAbsorb, NULL, NULL, true);
-                    }
+                            raiseShield(pet);
+                    raiseShield(caster);
                 }
             }
 
