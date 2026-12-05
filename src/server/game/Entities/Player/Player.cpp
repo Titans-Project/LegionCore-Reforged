@@ -7587,8 +7587,29 @@ void Player::RepopAtGraveyard(bool outInstance /*= false*/)
             // out of a dungeon (a boss fight going on, a logout while dead): the graveyard is the one at its way out. Looked for
             // from inside, it was any graveyard linked to the dungeon's zone, Dalaran among them, far from the corpse
             if (GetMap()->IsDungeon())
+            {
                 if (AreaTriggerStruct const* wayOut = sAreaTriggerDataStore->GetGoBackTrigger(GetMapId()))
                     ClosestGrave = sObjectMgr->GetClosestGraveYard(wayOut->target_X, wayOut->target_Y, wayOut->target_Z, wayOut->target_mapId, GetTeam());
+                // Legion dungeons have no way out in the client data (no corpse map), only graveyards of their own: the ghost
+                // waits at the closest one until the fight is over, instead of a graveyard of the zone anywhere on the Broken Isles
+                else if (InstanceMap* inst = GetMap()->ToInstanceMap())
+                {
+                    if (WorldLocation const* inside = inst->GetClosestGraveYard(GetPositionX(), GetPositionY(), GetPositionZ()))
+                    {
+                        m_deathTimer = 0;
+                        SafeTeleport(inside->GetMapId(), inside->GetPositionX(), inside->GetPositionY(), inside->GetPositionZ() + 2.0f, inside->GetOrientation());
+                        if (isDead())
+                        {
+                            WorldPackets::Misc::DeathReleaseLoc packet;
+                            packet.MapID = inside->GetMapId();
+                            packet.Loc = Position(inside->GetPositionX(), inside->GetPositionY(), inside->GetPositionZ());
+                            SendDirectMessage(packet.Write());
+                        }
+                        RemoveFlag(PLAYER_FIELD_PLAYER_FLAGS, PLAYER_FLAGS_IS_OUT_OF_BOUNDS);
+                        return;
+                    }
+                }
+            }
 
             if (!ClosestGrave)
                 ClosestGrave = sObjectMgr->GetClosestGraveYard(GetPositionX(), GetPositionY(), GetPositionZ(), GetMapId(), GetTeam());
