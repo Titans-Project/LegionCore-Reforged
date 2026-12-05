@@ -1,5 +1,16 @@
- /*
- * Copyright (C) 2008-2012 TrinityCore <http://www.trinitycore.org/>
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///   Copyright 2008-2012 TrinityCore    ///
+///   <http://www.trinitycore.org/>      ///
+///                                      ///
+////////////////////////////////////////////
+
+/*
  * Copyright (C) 2006-2009 ScriptDev2 <https://scriptdev2.svn.sourceforge.net/>
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -25,7 +36,6 @@ EndScriptData */
 
 /* ContentData
 npc_draenei_survivor
-npc_engineer_spark_overgrind
 npc_injured_draenei
 npc_magwin
 go_ravager_cage
@@ -169,120 +179,6 @@ public:
                 CanSayHelp = true;
                 SayHelpTimer = 20000;
             } else SayHelpTimer -= diff;
-        }
-    };
-
-};
-
-/*######
-## npc_engineer_spark_overgrind
-######*/
-
-enum Overgrind
-{
-    SAY_TEXT        = -1000184,
-    SAY_EMOTE       = -1000185,
-    ATTACK_YELL     = -1000186,
-
-    AREA_COVE       = 3579,
-    AREA_ISLE       = 3639,
-    QUEST_GNOMERCY  = 9537,
-    FACTION_HOSTILE = 14,
-    SPELL_DYNAMITE  = 7978
-};
-
-#define GOSSIP_FIGHT "Traitor! You will be brought to justice!"
-
-class npc_engineer_spark_overgrind : public CreatureScript
-{
-public:
-    npc_engineer_spark_overgrind() : CreatureScript("npc_engineer_spark_overgrind") { }
-
-    bool OnGossipSelect(Player* player, Creature* creature, uint32 /*sender*/, uint32 action)
-    {
-        player->PlayerTalkClass->ClearMenus();
-        if (action == GOSSIP_ACTION_INFO_DEF)
-        {
-            player->CLOSE_GOSSIP_MENU();
-            creature->setFaction(FACTION_HOSTILE);
-            CAST_AI(npc_engineer_spark_overgrind::npc_engineer_spark_overgrindAI, creature->AI())->AttackStart(player);
-        }
-        return true;
-    }
-
-    bool OnGossipHello(Player* player, Creature* creature)
-    {
-        if (player->GetQuestStatus(QUEST_GNOMERCY) == QUEST_STATUS_INCOMPLETE)
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_FIGHT, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
-
-        player->SEND_GOSSIP_MENU(player->GetGossipTextId(creature), creature->GetGUID());
-        return true;
-    }
-
-    CreatureAI* GetAI(Creature* creature) const
-    {
-        return new npc_engineer_spark_overgrindAI (creature);
-    }
-
-    struct npc_engineer_spark_overgrindAI : public ScriptedAI
-    {
-        npc_engineer_spark_overgrindAI(Creature* creature) : ScriptedAI(creature)
-        {
-            NormFaction = creature->getFaction();
-            NpcFlags = creature->GetUInt32Value(UNIT_FIELD_NPC_FLAGS);
-
-            if (creature->GetCurrentAreaID() == AREA_COVE || creature->GetCurrentAreaID() == AREA_ISLE)
-                IsTreeEvent = true;
-        }
-
-        uint32 NormFaction;
-        uint32 NpcFlags;
-
-        uint32 DynamiteTimer;
-        uint32 EmoteTimer;
-
-        bool IsTreeEvent;
-
-        void Reset()
-        {
-            DynamiteTimer = 8000;
-            EmoteTimer = urand(120000, 150000);
-
-            me->setFaction(NormFaction);
-            me->SetUInt32Value(UNIT_FIELD_NPC_FLAGS, NpcFlags);
-
-            IsTreeEvent = false;
-        }
-
-        void EnterCombat(Unit* who)
-        {
-            DoScriptText(ATTACK_YELL, me, who);
-        }
-
-        void UpdateAI(uint32 diff)
-        {
-            if (!me->isInCombat() && !IsTreeEvent)
-            {
-                if (EmoteTimer <= diff)
-                {
-                    DoScriptText(SAY_TEXT, me);
-                    DoScriptText(SAY_EMOTE, me);
-                    EmoteTimer = urand(120000, 150000);
-                } else EmoteTimer -= diff;
-            }
-            else if (IsTreeEvent)
-                return;
-
-            if (!UpdateVictim())
-                return;
-
-            if (DynamiteTimer <= diff)
-            {
-                DoCast(me->getVictim(), SPELL_DYNAMITE);
-                DynamiteTimer = 8000;
-            } else DynamiteTimer -= diff;
-
-            DoMeleeAttackIfReady();
         }
     };
 
@@ -597,7 +493,6 @@ class go_bristlelimb_cage : public GameObjectScript
 void AddSC_azuremyst_isle()
 {
     new npc_draenei_survivor();
-    new npc_engineer_spark_overgrind();
     new npc_injured_draenei();
     new npc_magwin();
     new npc_death_ravager();
