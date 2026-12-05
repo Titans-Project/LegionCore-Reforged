@@ -1036,7 +1036,7 @@ uint32 Unit::DealDamage(Unit* victim, uint32 damage, CleanDamage const* cleanDam
         // Signal to pets that their owner was attacked
         Pet* pet = victim->ToPlayer()->GetPet();
 
-        if (pet && pet->IsAlive())
+        if (pet && pet->IsAlive() && victim != this)
             pet->AI()->OwnerDamagedBy(this);
     }
 

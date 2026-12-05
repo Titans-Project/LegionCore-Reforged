@@ -382,6 +382,10 @@ void PetAI::AttackStart(Unit* target)
 {
     // Overrides Unit::AttackStart to correctly evaluate Pet states
 
+    // a friend, or the owner himself (Life Tap hurts him), is no target: going for it put the owner in combat
+    if (!target || !me->IsValidAttackTarget(target))
+        return;
+
     // Check all pet states to decide if we can attack this target
     if (!CanAttack(target))
         return;
