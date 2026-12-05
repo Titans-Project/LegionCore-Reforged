@@ -1210,6 +1210,10 @@ uint32 Unit::DealDamage(Unit* victim, uint32 damage, CleanDamage const* cleanDam
 
     damage /= victim->GetHealthMultiplierForTarget(this);
 
+    // the blow is now on the scale of the real health: the health it is measured against must be too, or a lethal blow
+    // against a creature seen above its own level leaves it alive at 0 health
+    health = victim->GetHealth();
+
     // a player on a multi-seat mount is a vehicle too, but not a creature
     if (victim->IsCreature() && (!victim->IsControlledByPlayer() || victim->IsVehicle()))
     {
