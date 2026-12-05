@@ -199,7 +199,7 @@ public:
 
 #define GOSSIP_ID_COMPLETE      9578                        //Thank you friends, I owe my freedom to you. Where is Taretha? I hoped to see her
 
-#define GOSSIP_ITEM_WALKING     "[PH] Start walking."
+#define GOSSIP_ITEM_WALKING 15956 // We're ready, Thrall.
 
 class npc_thrall_old_hillsbrad : public CreatureScript
 {
@@ -274,7 +274,7 @@ public:
         {
             if (instance->GetData(TYPE_BARREL_DIVERSION) == DONE && !instance->GetData(TYPE_THRALL_EVENT))
             {
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_ITEM_WALKING, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+1);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_ITEM_WALKING, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+1);
                 player->SEND_GOSSIP_MENU(GOSSIP_ID_START, creature->GetGUID());
             }
 
