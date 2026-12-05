@@ -78,7 +78,7 @@ public:
 ######*/
 
 #define GOSSIP_ITEM_AOF1 28583 // I want to stop the Scourge as much as you do.  How can I help?
-#define GOSSIP_ITEM_AOF2 "You can trust me. I am no friend of the Lich King."
+#define GOSSIP_ITEM_AOF2 28586 // You can trust me.  I am no friend of the Lich King's.
 #define GOSSIP_ITEM_AOF3 28587 // I will not fail.
 
 enum eFreya
@@ -115,7 +115,7 @@ public:
         switch (action)
         {
         case GOSSIP_ACTION_INFO_DEF+1:
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_ITEM_AOF2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+2);
+            player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_ITEM_AOF2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+2);
             player->PlayerTalkClass->SendGossipMenu(GOSSIP_TEXTID_AVATAR2, creature->GetGUID());
             break;
         case GOSSIP_ACTION_INFO_DEF+2:

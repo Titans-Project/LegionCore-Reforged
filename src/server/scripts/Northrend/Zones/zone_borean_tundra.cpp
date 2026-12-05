@@ -2208,9 +2208,9 @@ enum eHiddenCultist
     SAY_HIDDEN_CULTIST_4                        = 1
 };
 
-const char* GOSSIP_ITEM_TOM_HEGGER = "What do you know about the Cult of the Damned?";
-const char* GOSSIP_ITEM_GUARD_MITCHELLS = "How long have you worked for the Cult of the Damned?";
-const char* GOSSIP_ITEM_SALTY_JOHN_THORPE = "I have a reason to believe you're involved in the cultist activity";
+uint32 const GOSSIP_ITEM_TOM_HEGGER = 25237; // What do you know about the Cult of the Damned?
+uint32 const GOSSIP_ITEM_GUARD_MITCHELLS = 25242; // How long have you worked for the Cult of the Damned?
+uint32 const GOSSIP_ITEM_SALTY_JOHN_THORPE = 25239; // I have reason to believe you're involved in cultist activity.
 
 class npc_hidden_cultist : public CreatureScript
 {
@@ -2347,7 +2347,7 @@ public:
     bool OnGossipHello(Player* player, Creature* creature) override
     {
         uint32 uiGossipText = 0;
-        const char* charGossipItem;
+        uint32 charGossipItem = 0;
 
         switch (creature->GetEntry())
         {
@@ -2364,12 +2364,13 @@ public:
                 charGossipItem = GOSSIP_ITEM_GUARD_MITCHELLS;
                 break;
             default:
-                charGossipItem = "";
+                charGossipItem = 0;
                 return false;
         }
 
         if (player->HasAura(SPELL_RIGHTEOUS_VISION) && player->GetQuestStatus(QUEST_THE_HUNT_IS_ON) == QUEST_STATUS_INCOMPLETE)
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, charGossipItem, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+1);
+            if (charGossipItem)
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, charGossipItem, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+1);
 
         if (creature->isVendor())
             player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::Vendor, GOSSIP_TEXT_BROWSE_GOODS, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_TRADE);

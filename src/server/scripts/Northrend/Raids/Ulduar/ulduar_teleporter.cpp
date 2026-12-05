@@ -1,5 +1,16 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///   Copyright 2008-2011 TrinityCore    ///
+///   <http://www.trinitycore.org/>      ///
+///                                      ///
+////////////////////////////////////////////
+
 /*
- * Copyright (C) 2008-2011 TrinityCore <http://www.trinitycore.org/>
  * Copyright (C) 2006-2009 ScriptDev2 <https://scriptdev2.svn.sourceforge.net/>
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -98,26 +109,26 @@ public:
         if (!instance)
             return false;
 
-        pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, "Expedition Base Camp", GOSSIP_SENDER_MAIN, BASE_CAMP);
+        pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 33919, GOSSIP_SENDER_MAIN, BASE_CAMP); // Teleport to the Expedition Base Camp.
         //pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, "Formation Grounds", GOSSIP_SENDER_MAIN, GROUNDS);
         if (instance->GetBossState(BOSS_LEVIATHAN) == DONE || pPlayer->isGameMaster())
         {
-            pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, "Colossal Forge", GOSSIP_SENDER_MAIN, FORGE);
+            pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 33921, GOSSIP_SENDER_MAIN, FORGE); // Teleport to the Colossal Forge.
             if (instance->GetBossState(BOSS_XT002) == DONE || pPlayer->isGameMaster())
             {
-                pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, "Scrapyard", GOSSIP_SENDER_MAIN, SCRAPYARD);
-                pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, "Antechamber of Ulduar", GOSSIP_SENDER_MAIN, ANTECHAMBER);
+                pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 33922, GOSSIP_SENDER_MAIN, SCRAPYARD); // Teleport to the Scrapyard.
+                pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 33923, GOSSIP_SENDER_MAIN, ANTECHAMBER); // Teleport to the Antechamber of Ulduar.
                 if (instance->GetBossState(BOSS_KOLOGARN) == DONE || pPlayer->isGameMaster())
                 {
-                    pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, "Shattered Walkway", GOSSIP_SENDER_MAIN, WALKWAY);
+                    pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 33924, GOSSIP_SENDER_MAIN, WALKWAY); // Teleport to the Shattered Walkway.
                     if (instance->GetBossState(BOSS_AURIAYA) == DONE || pPlayer->isGameMaster())
                     {
-                        pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, "Conservatory of Life", GOSSIP_SENDER_MAIN, CONSERVATORY);
+                        pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 33926, GOSSIP_SENDER_MAIN, CONSERVATORY); // Teleport to the Conservatory of Life.
                         if (instance->GetBossState(BOSS_MIMIRON) == FAIL || instance->GetBossState(BOSS_MIMIRON) == DONE || pPlayer->isGameMaster())
                         {
-                            pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, "Spark of Imagination", GOSSIP_SENDER_MAIN, SPARK_IMAGINATION);
+                            pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 33927, GOSSIP_SENDER_MAIN, SPARK_IMAGINATION); // Teleport to the Spark of Imagination.
                             if (instance->GetBossState(BOSS_VEZAX) == DONE || pPlayer->isGameMaster())
-                                pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, "Descent into Madness", GOSSIP_SENDER_MAIN, DESCENT_MADNESS);
+                                pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 33928, GOSSIP_SENDER_MAIN, DESCENT_MADNESS); // Teleport to the Descent into Madness.
                         }
                     }
                 }

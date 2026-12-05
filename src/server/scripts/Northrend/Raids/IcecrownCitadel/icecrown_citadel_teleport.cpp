@@ -37,7 +37,7 @@ class icecrown_citadel_teleport : public GameObjectScript
                 if (instance->GetBossState(DATA_DEATHBRINGER_SAURFANG) == DONE)
                     player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 37725, GOSSIP_SENDER_ICC_PORT, UPPER_SPIRE_TELEPORT);
                 if (instance->GetBossState(DATA_VALITHRIA_DREAMWALKER) == DONE)
-                    player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, "Teleport to the Sindragosa's Lair", GOSSIP_SENDER_ICC_PORT, SINDRAGOSA_S_LAIR_TELEPORT);
+                    player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 37728, GOSSIP_SENDER_ICC_PORT, SINDRAGOSA_S_LAIR_TELEPORT); // Teleport to Sindragosa's Lair.
                 if (instance->GetBossState(DATA_PROFESSOR_PUTRICIDE) == DONE && instance->GetBossState(DATA_BLOOD_QUEEN_LANA_THEL) == DONE && instance->GetBossState(DATA_SINDRAGOSA) == DONE)
                     player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, 37726, GOSSIP_SENDER_ICC_PORT, FROZEN_THRONE_TELEPORT);
             }

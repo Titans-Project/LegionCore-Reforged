@@ -52,7 +52,7 @@ enum YoggSaron_Yells
     EMOTE_EMPOWERING                            = -1603344
 };
 
-#define GOSSIP_KEEPER_HELP                      "I need your help."
+#define GOSSIP_KEEPER_HELP 33418 // Lend us your aid, keeper. Together we will defeat Yogg-Saron.
 
 enum Keepers_Yells
 {
@@ -1741,7 +1741,7 @@ class keeper_image : public CreatureScript
                 if (!pCreature->HasAura(SPELL_KEEPER_ACTIVE))
                 {
                     pPlayer->PrepareQuestMenu(pCreature->GetGUID());
-                    pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_KEEPER_HELP, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
+                    pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_KEEPER_HELP, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
                     pPlayer->SEND_GOSSIP_MENU(pPlayer->GetGossipTextId(pCreature), pCreature->GetGUID());
                 }
             }
