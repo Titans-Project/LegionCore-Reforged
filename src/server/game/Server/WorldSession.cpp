@@ -507,8 +507,14 @@ bool WorldSession::Update(uint32 diff, Map* map)
         std::shared_ptr<WorldSocket> instanceSocket = GetSocket(CONNECTION_TYPE_INSTANCE);
         if ((realmSocket && !realmSocket->IsOpen()) || (instanceSocket && !instanceSocket->IsOpen()))
         {
-            expireTime -= expireTime > diff ? diff : expireTime;
-            if (expireTime < diff || forceExit || !GetPlayer())
+            // a character left in a fight stays in the world, as on retail, until it is over: the session waits five times
+            // longer then, up to 5 minutes with the default 60 seconds, so that a fight that never ends does not keep it forever
+            uint32 elapsed = diff;
+            if (Player* player = GetPlayer())
+                if (player->IsAlive() && player->isInCombat() && !forceExit)
+                    elapsed = std::max<uint32>(diff / 5, 1);
+            expireTime -= expireTime > elapsed ? elapsed : expireTime;
+            if (expireTime < elapsed || forceExit || !GetPlayer())
             {
                 if (realmSocket)
                 {
@@ -593,45 +599,11 @@ void WorldSession::LogoutPlayer(bool Save)
             _player->BuildPlayerRepop();
             _player->RepopAtGraveyard();
         }
-        else if (!_player->getAttackers()->empty() && _player->isInCombat())
+        else if (_player->isInCombat())
         {
-            bool _killer = false;
-            // build set of player who attack _player or who have pet attacking of _player
-            std::set<Player*> aset;
-            for (auto itr : *_player->getAttackers())
-            {
-                Unit* owner = itr->GetOwner();           // including player controlled case
-                if (owner && owner->IsPlayer())
-                    aset.insert(owner->ToPlayer());
-                else if (itr->IsPlayer())
-                    aset.insert(itr->ToPlayer());
-
-                if (!itr->isTrainingDummy())
-                    _killer = true;
-            }
-            // CombatStop() method is removing all attackers from the AttackerSet
-            // That is why it must be AFTER building current set of attackers
+            // the fight went on while the session waited (see Update): leaving now no longer kills the character
             _player->CombatStop();
             _player->getHostileRefManager().setOnlineOfflineState(false);
-
-            if (_killer)
-            {
-                _player->RemoveAllAurasOnDeath();
-                _player->SetPvPDeath(!aset.empty());
-                _player->KillPlayer();
-                _player->BuildPlayerRepop();
-                _player->RepopAtGraveyard();
-            }
-
-            // give honor to all attackers from set like group case
-            for (auto itr = aset.begin(); itr != aset.end(); ++itr)
-                (*itr)->RewardHonor(_player, aset.size());
-
-            // give bg rewards and update counters like kill by first from attackers
-            // this can't be called for all attackers.
-            if (!aset.empty())
-                if (Battleground* bg = _player->GetBattleground())
-                    bg->HandleKillPlayer(_player, *aset.begin());
         }
         else if (_player->HasAuraType(SPELL_AURA_SPIRIT_OF_REDEMPTION))
         {
