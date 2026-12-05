@@ -46,9 +46,9 @@ enum Misc
     DATA_SKILLPOINT_MIN                           = 230
 };
 
-#define GOSSIP_ITEM_TEACH_1 "Teach me the art of smelting dark iron"
+#define GOSSIP_ITEM_TEACH_1 4897 // Gloom'rel, tell me your secrets!
 #define GOSSIP_ITEM_TEACH_2 5256 // Continue...
-#define GOSSIP_ITEM_TEACH_3 "[PH] Continue..."
+#define GOSSIP_ITEM_TEACH_3 4900 // I have paid your price, Gloom'rel.  Now, teach me your secrets!
 #define GOSSIP_ITEM_TRIBUTE "I want to pay tribute"
 
 class boss_gloomrel : public CreatureScript
@@ -70,7 +70,7 @@ public:
                 player->CastSpell(player, SPELL_LEARN_SMELT, false);
                 break;
             case GOSSIP_ACTION_INFO_DEF+2:
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_ITEM_TEACH_3, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 22);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_ITEM_TEACH_3, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 22);
                 player->SEND_GOSSIP_MENU(2604, creature->GetGUID());
                 break;
             case GOSSIP_ACTION_INFO_DEF+22:
@@ -88,7 +88,7 @@ public:
     bool OnGossipHello(Player* player, Creature* creature)
     {
         if (player->GetQuestRewardStatus(QUEST_SPECTRAL_CHALICE) == 1 && player->GetSkillValue(SKILL_MINING) >= DATA_SKILLPOINT_MIN && !player->HasSpell(SPELL_SMELT_DARK_IRON))
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_ITEM_TEACH_1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+            player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_ITEM_TEACH_1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
 
         if (player->GetQuestRewardStatus(QUEST_SPECTRAL_CHALICE) == 0 && player->GetSkillValue(SKILL_MINING) >= DATA_SKILLPOINT_MIN)
             player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_ITEM_TRIBUTE, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 2);
@@ -108,7 +108,7 @@ enum DoomrelSpells
 };
 
 #define GOSSIP_ITEM_CHALLENGE 4892 // Your bondage is at an end, Doom'rel.  I challenge you!
-#define GOSSIP_SELECT_DOOMREL   "[PH] Continue..."
+#define GOSSIP_SELECT_DOOMREL 5256 // Continue...
 
 class boss_doomrel : public CreatureScript
 {
@@ -121,7 +121,7 @@ public:
         switch (action)
         {
             case GOSSIP_ACTION_INFO_DEF+1:
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_SELECT_DOOMREL, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 2);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_SELECT_DOOMREL, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 2);
                 player->SEND_GOSSIP_MENU(2605, creature->GetGUID());
                 break;
             case GOSSIP_ACTION_INFO_DEF+2:

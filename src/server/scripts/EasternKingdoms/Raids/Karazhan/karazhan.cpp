@@ -426,7 +426,7 @@ enum eBerthold
     SPELL_TELEPORT           = 39567
 };
 
-#define GOSSIP_ITEM_TELEPORT    "Teleport me to the Guardian's Library"
+#define GOSSIP_ITEM_TELEPORT 20519 // Please transport me to the Guardian's Library.
 
 class npc_berthold : public CreatureScript
 {
@@ -450,7 +450,7 @@ public:
         {
             // Check if Shade of Aran event is done
             if (instance->GetData(TYPE_ARAN) == DONE)
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_ITEM_TELEPORT, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_ITEM_TELEPORT, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
         }
 
         player->SEND_GOSSIP_MENU(player->GetGossipTextId(creature), creature->GetGUID());

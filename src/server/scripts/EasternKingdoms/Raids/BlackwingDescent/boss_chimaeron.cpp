@@ -1,3 +1,11 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+////////////////////////////////////////////
+
 #include"Spell.h"
 #include"blackwing_descent.h"
 
@@ -321,20 +329,15 @@ public:
 };
 
 #define GOSSIP_MENU_1 16565
-#define GOSSIP_OPTION_1 "I suppose you'll be needing a key for this cage? Wait, don't tell me. The horrific gibbering monster behind me ate it, right?"
-#define GOSSIP_OPTION_1_RU "� �������, ���� ����� ���� �� ���� ������? ������, ������ �� ������. ���������� ������� ������ ������ ���� ���� ���, �� ��� ��?"
+#define GOSSIP_OPTION_1 44482 // I suppose you'll be needing a key for this cage? Wait, don't tell me. The horrific gibbering monster behind me ate it, right?
 #define GOSSIP_MENU_2 16593
-#define GOSSIP_OPTION_2 "You were trapped, as I recall. This situation seems oddly similar."
-#define GOSSIP_OPTION_2_RU "�� �������� � �������, ��� � �������. ��� �������� ������� ������������� �������."
+#define GOSSIP_OPTION_2 44567 // You were trapped, as I recall. This situation seems oddly similar.
 #define GOSSIP_MENU_3 16594
-#define GOSSIP_OPTION_3 "Gnomes in Lava Suits, for example."
-#define GOSSIP_OPTION_3_RU "����� � ����-�������, ��������."
+#define GOSSIP_OPTION_3 44569 // Gnomes in Lava Suits, for example.
 #define GOSSIP_MENU_4 16595
-#define GOSSIP_OPTION_4 "No, I, uh, haven't seen it. You were saying?"
-#define GOSSIP_OPTION_4_RU "���, �, �-�, �� ����� ���. ��� ��� �� �������?"
+#define GOSSIP_OPTION_4 44573 // No. I, uh, haven't seen it. You were saying?
 #define GOSSIP_MENU_5 16596
-#define GOSSIP_OPTION_5 "Restrictions? What restrictions?"
-#define GOSSIP_OPTION_5_RU "�������? ��� �� �������?"
+#define GOSSIP_OPTION_5 44577 // Restrictions? What restrictions?
 #define GOSSIP_MENU_6 16597
 
 class npc_finkle_einhorn : public CreatureScript
@@ -344,21 +347,19 @@ public:
 
     bool OnGossipHello(Player* pPlayer, Creature* pCreature)
     {
-        bool ru = pPlayer->GetSession()->GetSessionDbLocaleIndex() == LOCALE_ruRU;
 
         InstanceScript* instance = pCreature->GetInstanceScript();
         if (!instance)
             return false;
         if (instance->GetData(DATA_CHIMAERON) == IN_PROGRESS || instance->GetData(DATA_BILE_O_TRON_800) == 1)
             return false;
-        pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, ru ? GOSSIP_OPTION_1_RU : GOSSIP_OPTION_1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+1);
+        pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_OPTION_1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+1);
         pPlayer->SEND_GOSSIP_MENU(GOSSIP_MENU_1, pCreature->GetGUID());
         return true;
     }
 
     bool OnGossipSelect(Player* pPlayer, Creature* pCreature, uint32 /*uiSender*/, uint32 uiAction)
     {
-        bool ru = pPlayer->GetSession()->GetSessionDbLocaleIndex() == LOCALE_ruRU;
 
         InstanceScript* instance = pCreature->GetInstanceScript();
         if (!instance)
@@ -367,19 +368,19 @@ public:
         switch (uiAction)
         {
         case GOSSIP_ACTION_INFO_DEF+1:
-            pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, ru ? GOSSIP_OPTION_2_RU : GOSSIP_OPTION_2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+2);
+            pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_OPTION_2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+2);
             pPlayer->SEND_GOSSIP_MENU(GOSSIP_MENU_2, pCreature->GetGUID());
             break;
         case GOSSIP_ACTION_INFO_DEF+2:
-            pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, ru ? GOSSIP_OPTION_3_RU : GOSSIP_OPTION_3, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+3);
+            pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_OPTION_3, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+3);
             pPlayer->SEND_GOSSIP_MENU(GOSSIP_MENU_3, pCreature->GetGUID());
             break;
         case GOSSIP_ACTION_INFO_DEF+3:
-            pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, ru ? GOSSIP_OPTION_4_RU : GOSSIP_OPTION_4, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+4);
+            pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_OPTION_4, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+4);
             pPlayer->SEND_GOSSIP_MENU(GOSSIP_MENU_4, pCreature->GetGUID());
             break;
         case GOSSIP_ACTION_INFO_DEF+4:
-            pPlayer->ADD_GOSSIP_ITEM(GossipOptionNpc::None, ru ? GOSSIP_OPTION_5_RU : GOSSIP_OPTION_5, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+5);
+            pPlayer->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_OPTION_5, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+5);
             pPlayer->SEND_GOSSIP_MENU(GOSSIP_MENU_5, pCreature->GetGUID());
             break;
         case GOSSIP_ACTION_INFO_DEF+5:
