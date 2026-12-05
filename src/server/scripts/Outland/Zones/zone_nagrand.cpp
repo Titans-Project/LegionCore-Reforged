@@ -37,7 +37,7 @@
 ######*/
 
 #define GOSSIP_HGG1 15770 // Hello, Greatmother. Garrosh told me that you wanted to speak with me.
-#define GOSSIP_HGG2 "Garrosh is beyond redemption, Greatmother. I fear that in helping the Mag'har, I have convinced Garrosh that he is unfit to lead."
+#define GOSSIP_HGG2 16845 // Garrosh is beyond redemption, Greatmother. I fear that in helping the Mag'har, I have convinced Garrosh that he is unfit to lead.
 
 #define GOSSIP_SGG1 15772 // You raised all of the orcs here, Greatmother?
 #define GOSSIP_SGG2 15774 // Do you believe that?
@@ -47,7 +47,7 @@
 #define GOSSIP_SGG6 15782 // Is there anything I can do for you, Greatmother?
 #define GOSSIP_SGG7 16849 // I have done all that I could, Greatmother. I thank you for your kind words.
 #define GOSSIP_SGG8 16851 // Greatmother, you are the mother of Durotan?
-#define GOSSIP_SGG9 "Greatmother, I never had the honor. Durotan died long before my time, but his heroics are known to all on my world. The orcs of Azeroth reside in a place known as Durotar, named after your son. And ... (You take a moment to breathe and think through what you are about to tell the Greatmother.)"
+#define GOSSIP_SGG9 16853 // Greatmother, I never had the honor. Durotan died long before my time, but his heroics are known to all on my world.
 #define GOSSIP_SGG10 16855 // It is my warchief, Greatmother. The leader of my people. From my world. He... He is the son of Durotan. He is your grandchild.
 #define GOSSIP_SGG11 16857 // I will return to Azeroth at once, Greatmother.
 
@@ -100,7 +100,7 @@ public:
                 player->SEND_GOSSIP_MENU(player->GetGossipTextId(creature), creature->GetGUID());
                 break;
             case GOSSIP_ACTION_INFO_DEF + 12:
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_SGG9, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 13);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_SGG9, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 13);
                 player->SEND_GOSSIP_MENU(player->GetGossipTextId(creature), creature->GetGUID());
                 break;
             case GOSSIP_ACTION_INFO_DEF + 13:
@@ -131,7 +131,7 @@ public:
         }
         else if (player->GetQuestStatus(10172) == QUEST_STATUS_INCOMPLETE)
         {
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_HGG2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 10);
+            player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_HGG2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 10);
             player->SEND_GOSSIP_MENU(player->GetGossipTextId(creature), creature->GetGUID());
         }
         else

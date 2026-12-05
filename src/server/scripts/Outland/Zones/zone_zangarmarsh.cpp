@@ -52,7 +52,7 @@ EndContentData */
 ## npc_cooshcoosh
 ######*/
 
-#define GOSSIP_COOSH            "You owe Sim'salabim money. Hand them over or die!"
+#define GOSSIP_COOSH 15560 // I have been sent by Sal'salabim to collect a debt that you owe. Pay up or I'm going to have to hurt you.
 
 enum eCooshhooosh
 {
@@ -110,7 +110,7 @@ public:
     bool OnGossipHello(Player* player, Creature* creature)
     {
         if (player->GetQuestStatus(QUEST_CRACK_SKULLS) == QUEST_STATUS_INCOMPLETE)
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_COOSH, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
+            player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_COOSH, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
 
         player->SEND_GOSSIP_MENU(9441, creature->GetGUID());
         return true;
@@ -134,8 +134,8 @@ public:
 ## npc_elder_kuruti
 ######*/
 
-#define GOSSIP_ITEM_KUR1 "Greetings, elder. It is time for your people to end their hostility towards the draenei and their allies."
-#define GOSSIP_ITEM_KUR2 "I did not mean to deceive you, elder. The draenei of Telredor thought to approach you in a way that would seem familiar to you."
+#define GOSSIP_ITEM_KUR1 14872 // Greetings, elder. It is time for your people to end their hostility toward the draenei and their allies.
+#define GOSSIP_ITEM_KUR2 14874 // I did not mean to deceive you, elder. The draenei of Telredor thought to approach you in a way that would be familiar to you.
 #define GOSSIP_ITEM_KUR3 14879 // I will tell them. Farewell, elder.
 
 class npc_elder_kuruti : public CreatureScript
@@ -146,7 +146,7 @@ public:
     bool OnGossipHello(Player* player, Creature* creature)
     {
         if (player->GetQuestStatus(9803) == QUEST_STATUS_INCOMPLETE)
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_ITEM_KUR1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
+            player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_ITEM_KUR1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
 
         player->SEND_GOSSIP_MENU(9226, creature->GetGUID());
 
@@ -160,7 +160,7 @@ public:
         switch (action)
         {
             case GOSSIP_ACTION_INFO_DEF:
-                player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_ITEM_KUR2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+                player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_ITEM_KUR2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
                 player->SEND_GOSSIP_MENU(9227, creature->GetGUID());
                 break;
             case GOSSIP_ACTION_INFO_DEF + 1:

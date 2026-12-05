@@ -344,8 +344,8 @@ public:
 ## npc_floon
 ######*/
 
-#define GOSSIP_FLOON1           "You owe Sim'salabim money. Hand them over or die!"
-#define GOSSIP_FLOON2           "Hand over the money or die...again!"
+#define GOSSIP_FLOON1 15560 // I have been sent by Sal'salabim to collect a debt that you owe. Pay up or I'm going to have to hurt you.
+#define GOSSIP_FLOON2 15560 // I have been sent by Sal'salabim to collect a debt that you owe. Pay up or I'm going to have to hurt you.
 
 enum eFloon
 {
@@ -368,7 +368,7 @@ public:
 
         if (action == GOSSIP_ACTION_INFO_DEF)
         {
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_FLOON2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+1);
+            player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_FLOON2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+1);
             player->SEND_GOSSIP_MENU(9443, creature->GetGUID());
         }
         if (action == GOSSIP_ACTION_INFO_DEF + 1)
@@ -384,7 +384,7 @@ public:
     bool OnGossipHello(Player* player, Creature* creature) override
     {
         if (player->GetQuestStatus(QUEST_CRACK_SKULLS) == QUEST_STATUS_INCOMPLETE)
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_FLOON1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
+            player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_FLOON1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
 
         player->SEND_GOSSIP_MENU(9442, creature->GetGUID());
         return true;

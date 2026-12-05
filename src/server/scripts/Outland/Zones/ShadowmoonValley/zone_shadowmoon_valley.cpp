@@ -429,8 +429,8 @@ public:
 ## npc_flanis_swiftwing_and_kagrosh
 ######*/
 
-#define GOSSIP_HSK1 "Take Flanis's Pack"
-#define GOSSIP_HSK2 "Take Kagrosh's Pack"
+#define GOSSIP_HSK1 19326 // Reclaim Flanis's pack.
+#define GOSSIP_HSK2 19400 // Search the corpse for Kagrosh's pack.
 
 class npcs_flanis_swiftwing_and_kagrosh : public CreatureScript
 {
@@ -467,9 +467,9 @@ public:
     bool OnGossipHello(Player* player, Creature* creature) override
     {
         if (player->GetQuestStatus(10583) == QUEST_STATUS_INCOMPLETE && !player->HasItemCount(30658, 1, true))
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_HSK1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+1);
+            player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_HSK1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+1);
         if (player->GetQuestStatus(10601) == QUEST_STATUS_INCOMPLETE && !player->HasItemCount(30659, 1, true))
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_HSK2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+2);
+            player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_HSK2, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF+2);
 
         player->SEND_GOSSIP_MENU(player->GetGossipTextId(creature), creature->GetGUID());
 
@@ -550,7 +550,7 @@ public:
 ## npc_oronok
 ######*/
 
-#define GOSSIP_ORONOK1 "I am ready to hear your story, Oronok."
+#define GOSSIP_ORONOK1 18935 // I am ready to hear your story, Oronok.
 #define GOSSIP_ORONOK2 18937 // How do I find the cipher?
 #define GOSSIP_ORONOK3 18939 // How do you know all of this?
 #define GOSSIP_ORONOK4 18941 // Yet what? What is it, Oronok?
@@ -613,7 +613,7 @@ public:
 
         if (player->GetQuestStatus(10519) == QUEST_STATUS_INCOMPLETE)
         {
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_ORONOK1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
+            player->ADD_GOSSIP_ITEM_BT(GossipOptionNpc::None, GOSSIP_ORONOK1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
             player->SEND_GOSSIP_MENU(10312, creature->GetGUID());
         }else
         player->SEND_GOSSIP_MENU(player->GetGossipTextId(creature), creature->GetGUID());
