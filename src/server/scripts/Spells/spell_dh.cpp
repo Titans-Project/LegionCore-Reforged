@@ -1947,6 +1947,27 @@ private:
     static constexpr uint32 SPELL_ARTISAN_RIDING     = 34091;
 };
 
+// 198793 - Vengeful Retreat: the leap back also out of a glide. Glide ends as the cast starts, as any spell does,
+// but the glide's own lift still counted as a knock back, and the leap was skipped
+class spell_dh_vengeful_retreat : public SpellScript
+{
+    PrepareSpellScript(spell_dh_vengeful_retreat);
+
+    void HandleBeforeCast()
+    {
+        Unit* caster = GetCaster();
+        caster->RemoveAurasDueToSpell(131347);
+        caster->RemoveAurasDueToSpell(197154);
+        if (Player* player = caster->ToPlayer())
+            player->SetKnockBackTime(0);
+    }
+
+    void Register() override
+    {
+        BeforeCast += SpellCastFn(spell_dh_vengeful_retreat::HandleBeforeCast);
+    }
+};
+
 void AddSC_demonhunter_spell_scripts()
 {
     new player_dh_artisan_riding();
@@ -1990,4 +2011,5 @@ void AddSC_demonhunter_spell_scripts()
     RegisterAuraScript(spell_dh_eye_beam);
     RegisterAuraScript(spell_dh_fueled_by_pain);
     RegisterAuraScript(spell_dh_demonic_trample);
+    RegisterSpellScript(spell_dh_vengeful_retreat);
 }
