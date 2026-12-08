@@ -8002,7 +8002,8 @@ void Spell::EffectActivateSpec(SpellEffIndex /*effIndex*/)
                 return;
 
             ChrSpecializationEntry const* petSpec = sChrSpecializationStore.LookupEntry(m_miscData[0]);
-            if (!petSpec || !(petSpec->Flags & CHR_SPECIALIZATION_FLAG_PET_OVERRIDE_SPEC))
+            // hunter pet specializations (Ferocity, Cunning, Tenacity) are the ones of no class
+            if (!petSpec || petSpec->ClassID != 0)
                 return;
 
             pet->UnlearnSpecializationSpell();
