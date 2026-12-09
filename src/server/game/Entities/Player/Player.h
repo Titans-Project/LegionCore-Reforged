@@ -3056,9 +3056,12 @@ class TC_GAME_API Player : public Unit, public GridObject<Player>
         typedef std::unordered_map< uint32 /*mapId*/, InstancePlayerBind > BoundInstancesMap;
 
         void UpdateHomebindTime(uint32 time);
+        void TeleportOutOfInvalidInstance();
 
         uint32 m_HomebindTimer;
         bool m_InstanceValid;
+        // the entry point was recorded on the way into the instance the player is in, not on an older trip
+        bool m_instanceEntryPointKnown;
         // permanent binds and solo binds by difficulty
         BoundInstancesMap m_boundInstances[MAX_BOUND];
         // leaf lock, nothing is called out under it: m_boundInstances

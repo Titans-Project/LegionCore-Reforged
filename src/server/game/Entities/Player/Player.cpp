@@ -312,6 +312,7 @@ m_achievementMgr(sf::safe_ptr<AchievementMgr<Player>>(this))
 
     m_HomebindTimer = 0;
     m_InstanceValid = true;
+    m_instanceEntryPointKnown = false;
     m_dungeonDifficulty = DIFFICULTY_NORMAL;
     m_legacyRaidDifficulty = DIFFICULTY_10_N;
     m_raidDifficulty = DIFFICULTY_NORMAL_RAID;
@@ -29274,6 +29275,10 @@ void Player::UpdateHomebindTime(uint32 time)
     if (!GetMap() || GetMap()->IsGarrison())
         return;
 
+    // on the way out: the countdown is not armed again while the teleport is under way
+    if (IsBeingTeleportedFar())
+        return;
+
     // GMs never get homebind timer online
     if (m_InstanceValid || isGameMaster())
     {
@@ -29287,8 +29292,9 @@ void Player::UpdateHomebindTime(uint32 time)
     {
         if (time >= m_HomebindTimer)
         {
-            // teleport to nearest graveyard
-            RepopAtGraveyard(GetMap()->Instanceable() && !GetGroup());
+            // once: left at the expired value, the teleport ran again on every update and the player never got out
+            m_HomebindTimer = 0;
+            TeleportOutOfInvalidInstance();
         }
         else
             m_HomebindTimer -= time;
@@ -29302,6 +29308,30 @@ void Player::UpdateHomebindTime(uint32 time)
 
         TC_LOG_DEBUG("maps", "PLAYER: Player '%s' (GUID: %u) will be teleported to homebind in 60 seconds", GetName(), GetGUIDLow());
     }
+}
+
+void Player::TeleportOutOfInvalidInstance()
+{
+    // a dungeon with a way out: the graveyard at its entrance
+    if (sAreaTriggerDataStore->GetGoBackTrigger(GetMapId()))
+    {
+        RepopAtGraveyard(true);
+        return;
+    }
+
+    // no way out in the client data (Legion dungeons, scenarios): their graveyards are inside, so back where the player
+    // came in from (Dungeon Finder, scenario queue), else to the hearthstone
+    if (!IsAlive())
+    {
+        ResurrectPlayer(0.5f);
+        SpawnCorpseBones();
+    }
+
+    WorldLocation const& entry = GetBattlegroundEntryPoint();
+    if (m_instanceEntryPointKnown && entry.GetMapId() != MAPID_INVALID && entry.GetMapId() != GetMapId())
+        SafeTeleport(entry);
+    else
+        TeleportTo(m_homebindMapId, m_homebindX, m_homebindY, m_homebindZ, GetOrientation());
 }
 
 void Player::UpdatePvPState(bool onlyFFA)

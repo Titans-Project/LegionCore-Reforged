@@ -77,6 +77,19 @@ void WorldSession::HandleWorldPortAck()
         player->TeleportTo(loc, GetPlayer()->GetTeleportOptions());
         return;
     }
+    // still at the departure point: an entry point recorded right here belongs to this trip into the instance;
+    // one left by an older Dungeon Finder or battleground trip would send the player out somewhere unrelated
+    if (mEntry->IsDungeon())
+    {
+        if (!oldMap->IsDungeon())
+        {
+            WorldLocation const& entry = player->GetBattlegroundEntryPoint();
+            player->m_instanceEntryPointKnown = entry.GetMapId() == player->GetMapId() && entry.GetExactDist(player) < 10.0f;
+        }
+    }
+    else
+        player->m_instanceEntryPointKnown = false;
+
     player->Relocate(&loc);
 
     if (player->InBattleground())
