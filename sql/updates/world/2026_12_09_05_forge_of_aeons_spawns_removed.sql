@@ -1,0 +1,19 @@
+-- Forge of Aeons: spawns removed in game
+DELETE FROM `creature` WHERE `guid` = 14207537;
+DELETE FROM `creature_addon` WHERE `guid` = 14207537;
+DELETE FROM `creature` WHERE `guid` = 14207529;
+DELETE FROM `creature_addon` WHERE `guid` = 14207529;
+DELETE FROM `creature` WHERE `guid` = 14207534;
+DELETE FROM `creature_addon` WHERE `guid` = 14207534;
+DELETE FROM `creature` WHERE `guid` = 14207492;
+DELETE FROM `creature_addon` WHERE `guid` = 14207492;
+DELETE FROM `creature` WHERE `guid` = 14207485;
+DELETE FROM `creature_addon` WHERE `guid` = 14207485;
+DELETE FROM `creature` WHERE `guid` = 14207468;
+DELETE FROM `creature_addon` WHERE `guid` = 14207468;
+DELETE FROM `creature` WHERE `guid` = 14207462;
+DELETE FROM `creature_addon` WHERE `guid` = 14207462;
+DELETE FROM `creature` WHERE `guid` = 14207432;
+DELETE FROM `creature_addon` WHERE `guid` = 14207432;
+DELETE FROM `creature` WHERE `guid` = 14207417;
+DELETE FROM `creature_addon` WHERE `guid` = 14207417;
