@@ -1,20 +1,14 @@
-/*
- * Copyright (C) 2008-2012 TrinityCore <http://www.trinitycore.org/>
- * Copyright (C) 2006-2009 ScriptDev2 <https://scriptdev2.svn.sourceforge.net/>
- *
- * This program is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation; either version 2 of the License, or (at your
- * option) any later version.
- *
- * This program is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
- * more details.
- *
- * You should have received a copy of the GNU General Public License along
- * with this program. If not, see <http://www.gnu.org/licenses/>.
- */
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///   Copyright 2008-2012 TrinityCore    ///
+///   <http://www.trinitycore.org/>      ///
+///                                      ///
+////////////////////////////////////////////
 
 #include "CreatureTextMgr.h"
 #include "ScriptedEscortAI.h"
@@ -1699,33 +1693,6 @@ public:
 };
 
 //145573
-class spell_blind_hatred_periodic : public SpellScriptLoader
-{
-public:
-    spell_blind_hatred_periodic() : SpellScriptLoader("spell_blind_hatred_periodic") { }
-
-    class spell_blind_hatred_periodic_AuraScript : public AuraScript
-    {
-        PrepareAuraScript(spell_blind_hatred_periodic_AuraScript);
-
-        void OnPeriodic(AuraEffect const*aurEff)
-        {
-            if (GetCaster())
-                GetCaster()->CastSpell(GetCaster(), SPELL_BLIND_HATRED_D, true);
-        }
-
-        void Register()
-        {
-            OnEffectPeriodic += AuraEffectPeriodicFn(spell_blind_hatred_periodic_AuraScript::OnPeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
-        }
-    };
-
-    AuraScript* GetAuraScript() const
-    {
-        return new spell_blind_hatred_periodic_AuraScript();
-    }
-};
-
 class ChallengeFilterTargets
 {
 public:
@@ -2238,7 +2205,6 @@ void AddSC_boss_norushen()
     new npc_norushen_heal_ch_caster();
     new npc_norushen_heal_ch_guardian();
     new spell_norushen_blind_hatred();
-    new spell_blind_hatred_periodic();
     new spell_norushen_blind_hatred_prock();
     new spell_unleashed_anger();
     new spell_icy_fear_dmg();

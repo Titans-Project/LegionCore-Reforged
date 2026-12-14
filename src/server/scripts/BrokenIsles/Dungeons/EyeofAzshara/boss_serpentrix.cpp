@@ -1,3 +1,11 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+////////////////////////////////////////////
+
 /*
     Dungeon : Eye of Azshara 100-110
     Encounter: Serpentrix
@@ -488,8 +496,11 @@ class spell_eye_of_azshara_roiling_storm : public AuraScript
 
     void Register() override
     {
-        OnEffectPeriodic += AuraEffectPeriodicFn(spell_eye_of_azshara_roiling_storm::OnTick, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
-        OnEffectPeriodic += AuraEffectPeriodicFn(spell_eye_of_azshara_roiling_storm::OnTick, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
+        // 196290 ticks by triggering a spell, 196296 by a dummy
+        if (m_scriptSpellId == 196290)
+            OnEffectPeriodic += AuraEffectPeriodicFn(spell_eye_of_azshara_roiling_storm::OnTick, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
+        else
+            OnEffectPeriodic += AuraEffectPeriodicFn(spell_eye_of_azshara_roiling_storm::OnTick, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
     }
 };
 

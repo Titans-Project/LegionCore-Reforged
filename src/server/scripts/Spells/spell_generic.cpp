@@ -1085,8 +1085,12 @@ class spell_gen_clone_weapon_aura : public SpellScriptLoader
                     return true;
                 }
 
-                void OnApply(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+                void OnApply(AuraEffect const* aurEff, AuraEffectHandleModes /*mode*/)
                 {
+                    // Copy Weapon is a disarm in the 7.3.5 data (41054, 69893): the weapon is copied, not taken away
+                    if (aurEff->GetAuraType() == SPELL_AURA_MOD_DISARM)
+                        PreventDefaultAction();
+
                     Unit* caster = GetCaster();
                     Unit* target = GetTarget();
 
@@ -1144,8 +1148,11 @@ class spell_gen_clone_weapon_aura : public SpellScriptLoader
                 }
             }
 
-            void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+            void OnRemove(AuraEffect const* aurEff, AuraEffectHandleModes /*mode*/)
             { 
+                if (aurEff->GetAuraType() == SPELL_AURA_MOD_DISARM)
+                    PreventDefaultAction();
+
                 Unit* target = GetTarget();
 
                 switch (GetSpellInfo()->Id)
@@ -1169,8 +1176,8 @@ class spell_gen_clone_weapon_aura : public SpellScriptLoader
 
             void Register() override
             {
-                OnEffectApply += AuraEffectApplyFn(spell_gen_clone_weapon_auraScript::OnApply, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY, AURA_EFFECT_HANDLE_REAL_OR_REAPPLY_MASK);
-                OnEffectRemove += AuraEffectRemoveFn(spell_gen_clone_weapon_auraScript::OnRemove, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY, AURA_EFFECT_HANDLE_REAL_OR_REAPPLY_MASK);
+                OnEffectApply += AuraEffectApplyFn(spell_gen_clone_weapon_auraScript::OnApply, EFFECT_0, SPELL_AURA_ANY, AURA_EFFECT_HANDLE_REAL_OR_REAPPLY_MASK);
+                OnEffectRemove += AuraEffectRemoveFn(spell_gen_clone_weapon_auraScript::OnRemove, EFFECT_0, SPELL_AURA_ANY, AURA_EFFECT_HANDLE_REAL_OR_REAPPLY_MASK);
             }
 
         };
