@@ -278,7 +278,14 @@ void PetAI::UpdateAI(uint32 diff)
                 Unit* target = me->getAttackerForHelper();
                 Unit* targetOwner = target;
                 if (owner)
-                    targetOwner = owner->getAttackerForHelper();
+                {
+                    // the owner's own target is Assist's: a right click at any range set it, and a Defensive pet went for it;
+                    // Defensive answers only an enemy that is attacking the owner
+                    if (me->HasReactState(REACT_HELPER) || me->HasReactState(REACT_AGGRESSIVE))
+                        targetOwner = owner->getAttackerForHelper();
+                    else
+                        targetOwner = owner->getAttackers()->empty() ? nullptr : *owner->getAttackers()->begin();
+                }
                 if ((target && CanAttack(target)) || (targetOwner && targetOwner != target && CanAttack(targetOwner)))
                 {
                     TriggerCastData triggerData;
