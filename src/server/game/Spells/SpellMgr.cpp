@@ -4057,7 +4057,7 @@ void SpellMgr::LoadSpellCustomAttr()
     });
 
     // timewalking markers of the week: an information for the player, not shown on him to others
-    ApplySpellFix({ 193101, 193102, 201001, 233495, 233503 }, [](SpellInfo* spellInfo)
+    ApplySpellFix({ 193101, 193102, 201001, 233495 }, [](SpellInfo* spellInfo)
     {
         spellInfo->AttributesCu[1] |= SPELL_ATTR1_CU_VISIBLE_TO_OWNER_ONLY;
     });

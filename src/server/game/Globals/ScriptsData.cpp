@@ -1,3 +1,11 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+////////////////////////////////////////////
+
 #include "ScriptsData.h"
 #include "Timer.h"
 #include "Log.h"
@@ -138,7 +146,8 @@ void ScriptDataStoreMgr::LoadDbScriptStrings()
 {
     TC_LOG_INFO("server.loading", "Loading Scripts text locales...");
 
-    LoadTrinityStrings("db_script_string", MIN_DB_SCRIPT_STRING_ID, MAX_DB_SCRIPT_STRING_ID);
+    // a positive range: the free LoadTrinityStrings only takes the negative ranges of the old script texts and refused it
+    sObjectMgr->LoadTrinityStrings("db_script_string", MIN_DB_SCRIPT_STRING_ID, MAX_DB_SCRIPT_STRING_ID);
 
     std::set<int32> ids;
 

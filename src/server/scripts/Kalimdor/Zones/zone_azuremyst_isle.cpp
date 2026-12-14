@@ -243,65 +243,6 @@ enum Magwin
     QUEST_A_CRY_FOR_SAY_HELP    = 9528
 };
 
-class npc_magwin : public CreatureScript
-{
-public:
-    npc_magwin() : CreatureScript("npc_magwin") { }
-
-    bool OnQuestAccept(Player* player, Creature* creature, Quest const* quest)
-    {
-        if (quest->GetQuestId() == QUEST_A_CRY_FOR_SAY_HELP)
-        {
-            creature->setFaction(113);
-            if (npc_escortAI* pEscortAI = CAST_AI(npc_escortAI, creature->AI()))
-                pEscortAI->Start(true, false, player->GetGUID());
-        }
-        return true;
-    }
-
-    CreatureAI* GetAI(Creature* creature) const
-    {
-        return new npc_magwinAI(creature);
-    }
-
-    struct npc_magwinAI : public npc_escortAI
-    {
-        npc_magwinAI(Creature* creature) : npc_escortAI(creature) {}
-
-        void WaypointReached(uint32 waypointId)
-        {
-            if (Player* player = GetPlayerForEscort())
-            {
-                switch (waypointId)
-                {
-                    case 0:
-                        DoScriptText(SAY_START, me, player);
-                        break;
-                    case 17:
-                        DoScriptText(SAY_PROGRESS, me, player);
-                        break;
-                    case 28:
-                        DoScriptText(SAY_END1, me, player);
-                        break;
-                    case 29:
-                        DoScriptText(EMOTE_HUG, me, player);
-                        DoScriptText(SAY_END2, me, player);
-                        player->GroupEventHappens(QUEST_A_CRY_FOR_SAY_HELP, me);
-                        break;
-                }
-            }
-        }
-
-        void EnterCombat(Unit* who)
-        {
-            DoScriptText(SAY_AGGRO, me, who);
-        }
-
-        void Reset() {}
-    };
-
-};
-
 enum RavegerCage
 {
     NPC_DEATH_RAVAGER       = 17556,
@@ -494,7 +435,6 @@ void AddSC_azuremyst_isle()
 {
     new npc_draenei_survivor();
     new npc_injured_draenei();
-    new npc_magwin();
     new npc_death_ravager();
     new go_ravager_cage();
     new npc_stillpine_capitive();

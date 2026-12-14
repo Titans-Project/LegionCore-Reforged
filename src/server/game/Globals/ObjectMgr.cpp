@@ -3248,9 +3248,10 @@ void ObjectMgr::LoadVehicleTemplateAccessories()
             continue;
         }
 
+        // a boss on its mount (Skylord Tovra on Rakun) is a vehicle nobody clicks: worth a note, not an error
         if (uiEntryOrAura > 0 && _spellClickInfoStore.find(uiEntryOrAura) == _spellClickInfoStore.end())
         {
-            TC_LOG_ERROR("sql.sql", "Table `vehicle_template_accessory`: creature template entry %u has no data in npc_spellclick_spells", uiEntryOrAura);
+            TC_LOG_DEBUG("sql.sql", "Table `vehicle_template_accessory`: creature template entry %u has no data in npc_spellclick_spells", uiEntryOrAura);
             continue;
         }
 

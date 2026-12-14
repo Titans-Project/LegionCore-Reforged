@@ -1181,7 +1181,9 @@ uint32 GameEventMgr::StartSystem()                           // return the next 
 
 void GameEventMgr::StartArenaSeason()
 {
-    uint8 season = sWorldStateMgr.GetWorldStateValue(WS_ARENA_SEASON_ID);
+    // read from the configuration the world state is built from: the world state was not found this early, and its
+    // "missing" value cut to 8 bits read as season 255
+    uint32 season = sWorld->getIntConfig(CONFIG_ARENA_SEASON_ID);
     if (!season)
         return;
     QueryResult result = WorldDatabase.PQuery("SELECT eventEntry FROM game_event_arena_seasons WHERE season = '%i'", season);

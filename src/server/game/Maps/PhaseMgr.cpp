@@ -522,6 +522,7 @@ bool PhaseMgr::IsConditionTypeSupported(ConditionTypes const conditionType)
         case CONDITION_SPEC_ID:
         case CONDITION_GARRRISON_BUILDING:
         case CONDITION_WORLD_STATE:     // garrison town hall: trader of the day
+        case CONDITION_ACHIEVEMENT:     // allied races: the embassy portals of Stormwind and Orgrimmar
             return true;
         default:
             return false;
