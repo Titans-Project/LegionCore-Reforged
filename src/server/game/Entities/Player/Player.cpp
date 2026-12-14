@@ -37232,9 +37232,6 @@ void Player::SceneCompleted(uint32 instance)
     // Triger some events at complete scene.
     TrigerScene(instance, "complete");
 
-    // A finished scene is forgotten, so a replayed "complete" packet cannot fire its events again
-    m_sceneInstanceID.erase(instance);
-
     m_sceneStatus[sceneId] = SCENE_COMPLETE;
 
     AddDelayedEvent(100, [this]() -> void
@@ -37251,6 +37248,10 @@ void Player::SceneCompleted(uint32 instance)
             break;
         }
     }
+
+    // forgotten only now: removing the aura above looks the scene up to send the client its cancel, without which the
+    // screen stays black; forgotten all the same, so a replayed "complete" packet cannot fire its events again
+    m_sceneInstanceID.erase(instance);
 }
 
 //! If check SCENE_LAUNCH return true if SCENE_COMPLETE too
