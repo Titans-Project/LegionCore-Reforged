@@ -1,20 +1,14 @@
-/*
- * Copyright (C) 2008-2012 TrinityCore <http://www.trinitycore.org/>
- * Copyright (C) 2006-2009 ScriptDev2 <https://scriptdev2.svn.sourceforge.net/>
- *
- * This program is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation; either version 2 of the License, or (at your
- * option) any later version.
- *
- * This program is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
- * more details.
- *
- * You should have received a copy of the GNU General Public License along
- * with this program. If not, see <http://www.gnu.org/licenses/>.
- */
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///   Copyright 2008-2012 TrinityCore    ///
+///   <http://www.trinitycore.org/>      ///
+///                                      ///
+////////////////////////////////////////////
 
 #include "ScriptMgr.h"
 #include "ScriptedCreature.h"
@@ -96,42 +90,52 @@ public:
             player->ApplyModFlag(PLAYER_FIELD_PLAYER_FLAGS, PLAYER_FLAGS_PVP_TIMER, false);
             player->UpdatePvP(true, true);
 
-            auto transportGameObject = GetGameObjectByEntry(player->GetTeam() == ALLIANCE ? TRANSPORT_ALLIANCE : TRANSPORT_HORDE);
-            ObjectGuid transportGuid = transportGameObject ? transportGameObject->GetGUID() : ObjectGuid::Empty;
+            instance->LoadGrid(521.7239f, 1862.63f);
+            instance->LoadGrid(461.8785f, 2032.679f);
+            instance->LoadGrid(472.92f, 2037.86f);
+            instance->LoadGrid(591.77f, 1898.48f);
 
-            if (Transport* transport = player->GetMap()->GetTransport(transportGuid))
-            {
-                instance->LoadGrid(521.7239f, 1862.63f);
-                instance->LoadGrid(461.8785f, 2032.679f);
-                instance->LoadGrid(472.92f, 2037.86f);
-                instance->LoadGrid(591.77f, 1898.48f);
+            // boarded once the client has loaded the map, then checked again: a player left off the deck is boarded anew
+            Map* map = instance;
+            for (uint32 delay : { 1000u, 4000u })
+                player->AddDelayedEvent(delay, [this, player, map]() -> void
+                {
+                    if (player->GetMap() != map || getScenarionStep() != 0 || player->GetViewpoint())
+                        return;
 
+                    BoardShip(player);
+                });
+        }
+
+        // The deck is given in the ship's own frame and reached by a teleport relative to the ship, so the player rides
+        // along with it. Added as a passenger and walked there by a spline in map space, the player stayed behind
+        // once the ship moved and fell into the sea.
+        void BoardShip(Player* player)
+        {
+            GameObject* ship = GetGameObjectByEntry(player->GetTeam() == ALLIANCE ? TRANSPORT_ALLIANCE : TRANSPORT_HORDE);
+            Transport* transport = ship ? instance->GetTransport(ship->GetGUID()) : nullptr;
+            if (!transport)
+                return;
+
+            Position const deck = player->GetTeam() == ALLIANCE ? Position(2.39286f, 1.694546f, 5.205733f, 3.155922f)
+                                                                : Position(-7.351539f, -3.37038f, 10.99244f, 0.4190969f);
+            float x = deck.GetPositionX(), y = deck.GetPositionY(), z = deck.GetPositionZ(), o = deck.GetOrientation();
+            transport->CalculatePassengerPosition(x, y, z, &o);
+
+            if (player->GetTransport() == transport && player->GetExactDist(x, y, z) < 10.0f)
+                return;
+
+            if (Transport* other = player->GetTransport())
+                if (other != transport)
+                    other->RemovePassenger(player);
+
+            if (player->GetTransport() != transport)
                 transport->AddPassenger(player);
 
-                Movement::MoveSplineInit init(*player);
-
-                if (player->GetTeam() == ALLIANCE)
-                {
-                    //X: 2.39286 Y: 1.694546 Z: 5.205733 O: 3.155922
-                    init.MoveTo(2.39286f, 1.694546f, 5.205733f, false, true);
-                    init.SetFacing(3.155922f);
-                }else
-                {
-                    //X: -7.351539 Y : -3.37038 Z : 10.99244 O : 0.4190969
-                    init.MoveTo(-7.351539f, -3.37038f, 10.99244f, false, true);
-                    init.SetFacing(0.4190969f);
-                }
-
-                init.Launch();
-
-                    // TODO: for all transports?
-//                    transport->AddDelayedEvent(5000, [transport]() -> void
-//                    {
-//                        transport->EnableMovement(true);
-//                    });
-            }
+            player->m_movementInfo.transport.Pos.Relocate(deck);
+            player->NearTeleportTo(x, y, z, o);
         }
-        
+
         WorldLocation* GetClosestGraveYard(float x, float y, float z) override
         // OnPlayerDeath
         {
