@@ -117,9 +117,10 @@ Quest::Quest(Field* questRecord)
     QuestRewardID           = questRecord[index++].GetUInt32();
     Expansion               = questRecord[index++].GetUInt32();
 
+    // in the order of the query (QuestData.cpp): read the other way round, the objectives and the description were swapped
     LogTitle                = questRecord[index++].GetString();
-    QuestDescription        = questRecord[index++].GetString();
     LogDescription          = questRecord[index++].GetString();
+    QuestDescription        = questRecord[index++].GetString();
     AreaDescription         = questRecord[index++].GetString();
     QuestCompletionLog      = questRecord[index++].GetString();
     PortraitGiverText       = questRecord[index++].GetString();
