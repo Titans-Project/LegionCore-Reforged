@@ -95,35 +95,95 @@ public:
             instance->LoadGrid(472.92f, 2037.86f);
             instance->LoadGrid(591.77f, 1898.48f);
 
-            // boarded once the client has loaded the map, then checked again: a player left off the deck is boarded anew
-            Map* map = instance;
-            for (uint32 delay : { 1000u, 4000u })
-                player->AddDelayedEvent(delay, [this, player, map]() -> void
-                {
-                    if (player->GetMap() != map || getScenarionStep() != 0 || player->GetViewpoint())
-                        return;
+            // put on board by Update once the client has loaded the map, and kept there until the landing
+            boarding[player->GetGUID()] = BoardingState();
+        }
 
-                    BoardShip(player);
-                });
+        struct BoardingState
+        {
+            uint32 elapsed = 0;
+            bool aboard = false;
+        };
+
+        // players of the first stage, kept on their ship until it lands: a player whose client left the deck is put back
+        std::map<ObjectGuid, BoardingState> boarding;
+        uint32 boardingTimer = 0;
+
+        void Update(uint32 diff) override
+        {
+            if (boarding.empty())
+                return;
+
+            boardingTimer += diff;
+            if (boardingTimer < 500)
+                return;
+
+            uint32 const elapsed = boardingTimer;
+            boardingTimer = 0;
+
+            for (auto itr = boarding.begin(); itr != boarding.end();)
+            {
+                Player* player = ObjectAccessor::GetObjectInMap(itr->first, instance, static_cast<Player*>(nullptr));
+                if (!player || !player->IsAlive() || getScenarionStep() != 0)
+                {
+                    itr = boarding.erase(itr);
+                    continue;
+                }
+
+                BoardingState& state = itr->second;
+                state.elapsed += elapsed;
+
+                // the client is still loading the map
+                if (state.elapsed < 1000 || player->IsBeingTeleported())
+                {
+                    ++itr;
+                    continue;
+                }
+
+                if (BoardShip(player))
+                    state.aboard = true;
+                else if (!state.aboard && state.elapsed >= 60 * IN_MILLISECONDS)
+                {
+                    // the ship out of reach: straight to the landing, as at the end of the ship scene
+                    if (Transport* transport = player->GetTransport())
+                        transport->RemovePassenger(player);
+
+                    player->CastSpell(player, player->GetTeam() == ALLIANCE ? 199358 : 225152, false);
+                    itr = boarding.erase(itr);
+                    continue;
+                }
+
+                ++itr;
+            }
+        }
+
+        Transport* GetShip(uint32 team) const
+        {
+            uint32 const entry = team == ALLIANCE ? TRANSPORT_ALLIANCE : TRANSPORT_HORDE;
+            for (Transport* transport : instance->GetTransports())
+                if (transport->GetEntry() == entry)
+                    return transport;
+
+            return nullptr;
         }
 
         // The deck is given in the ship's own frame and reached by a teleport relative to the ship, so the player rides
         // along with it. Added as a passenger and walked there by a spline in map space, the player stayed behind
-        // once the ship moved and fell into the sea.
-        void BoardShip(Player* player)
+        // once the ship moved and fell into the sea. Returns true when the player already stands on the deck.
+        bool BoardShip(Player* player)
         {
-            GameObject* ship = GetGameObjectByEntry(player->GetTeam() == ALLIANCE ? TRANSPORT_ALLIANCE : TRANSPORT_HORDE);
-            Transport* transport = ship ? instance->GetTransport(ship->GetGUID()) : nullptr;
+            Transport* transport = GetShip(player->GetTeam());
             if (!transport)
-                return;
+                return false;
 
             Position const deck = player->GetTeam() == ALLIANCE ? Position(2.39286f, 1.694546f, 5.205733f, 3.155922f)
                                                                 : Position(-7.351539f, -3.37038f, 10.99244f, 0.4190969f);
             float x = deck.GetPositionX(), y = deck.GetPositionY(), z = deck.GetPositionZ(), o = deck.GetOrientation();
             transport->CalculatePassengerPosition(x, y, z, &o);
 
-            if (player->GetTransport() == transport && player->GetExactDist(x, y, z) < 10.0f)
-                return;
+            // on board: free to walk the deck, the ship is about 60 yards long
+            if (player->GetTransport() == transport && player->GetExactDist(x, y, z) < 60.0f)
+                return true;
 
             if (Transport* other = player->GetTransport())
                 if (other != transport)
@@ -134,6 +194,7 @@ public:
 
             player->m_movementInfo.transport.Pos.Relocate(deck);
             player->NearTeleportTo(x, y, z, o);
+            return false;
         }
 
         WorldLocation* GetClosestGraveYard(float x, float y, float z) override

@@ -650,6 +650,12 @@ class TC_GAME_API Map
         // Objects that must update even in inactive grids without activating them
         typedef std::set<Transport*> TransportsContainer;
         TransportsContainer _transports;
+
+    public:
+        // instance transports are spawned by the core with the map: a script needing one looks it up here
+        TransportsContainer const& GetTransports() const { return _transports; }
+
+    protected:
         TransportsContainer::iterator _transportsUpdateIter;
 
         MapEntry const* i_mapEntry;
