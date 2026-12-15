@@ -112,6 +112,30 @@ namespace
 
     TierQuest const TierQuests[] =
     {
+        { 46108, PATCH_7_1_5, PATCH_7_3_5 },  // Knowledge is Power and Furthering Knowledge: artifact knowledge bought with order resources
+        { 46125, PATCH_7_1_5, PATCH_7_3_5 },
+        { 46129, PATCH_7_1_5, PATCH_7_3_5 },
+        { 46130, PATCH_7_1_5, PATCH_7_3_5 },
+        { 46131, PATCH_7_1_5, PATCH_7_3_5 },
+        { 46132, PATCH_7_1_5, PATCH_7_3_5 },
+        { 46133, PATCH_7_1_5, PATCH_7_3_5 },
+        { 46140, PATCH_7_1_5, PATCH_7_3_5 },
+        { 46141, PATCH_7_1_5, PATCH_7_3_5 },
+        { 46142, PATCH_7_1_5, PATCH_7_3_5 },
+        { 46143, PATCH_7_1_5, PATCH_7_3_5 },
+        { 46144, PATCH_7_1_5, PATCH_7_3_5 },
+        { 46147, PATCH_7_1_5, PATCH_7_3_5 },
+        { 46148, PATCH_7_1_5, PATCH_7_3_5 },
+        { 46149, PATCH_7_1_5, PATCH_7_3_5 },
+        { 46150, PATCH_7_1_5, PATCH_7_3_5 },
+        { 46151, PATCH_7_1_5, PATCH_7_3_5 },
+        { 46152, PATCH_7_1_5, PATCH_7_3_5 },
+        { 46153, PATCH_7_1_5, PATCH_7_3_5 },
+        { 46154, PATCH_7_1_5, PATCH_7_3_5 },
+        { 46155, PATCH_7_1_5, PATCH_7_3_5 },
+        { 46156, PATCH_7_1_5, PATCH_7_3_5 },
+        { 46157, PATCH_7_1_5, PATCH_7_3_5 },
+        { 46158, PATCH_7_1_5, PATCH_7_3_5 },
         { 45352, PATCH_7_1_5, PATCH_7_2   },  // Touch of a Titan, legendaries to 940
         { 45353, PATCH_7_1_5, PATCH_7_2   },
         { 47790, PATCH_7_2_5, PATCH_7_2_5 },  // Unsettled Power, legendaries to 970
