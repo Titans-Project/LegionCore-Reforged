@@ -1202,12 +1202,8 @@ class spell_gen_seaforium_blast : public SpellScriptLoader
         {
             PrepareSpellScript(spell_gen_seaforium_blast_SpellScript);
 
-            bool Validate(SpellInfo const* /*spell*/) override
-            {
-                if (!sSpellMgr->GetSpellInfo(SPELL_PLANT_CHARGES_CREDIT_ACHIEVEMENT))
-                    return false;
-                return true;
-            }
+            // 60937 is only the id the Strand of the Ancients criteria count, absent from the 7.3.5 spell data: requiring the
+            // spell kept the script off Seaforium Blast, and the demolition achievements never progressed
 
             bool Load() override
             {
