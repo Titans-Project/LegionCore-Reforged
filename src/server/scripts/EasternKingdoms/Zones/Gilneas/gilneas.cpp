@@ -2391,11 +2391,15 @@ public:
 
         void PassengerBoarded(Unit* who, int8 /*seatId*/, bool apply) override
         {
-            if (who->IsPlayer())
+            if (Player* player = who->ToPlayer())
             {
-                PlayerOn = true;
                 if (apply)
+                {
+                    PlayerOn = true;
                     Start(false, true, who->GetGUID());
+                }
+                else // off the horse, at the end or halfway: the player moves on his own again
+                    player->SetClientControl(player, true);
             }
             else if (who->IsUnit())
             {
@@ -2421,7 +2425,6 @@ public:
                     break;
                 case 12:
                     player->ExitVehicle();
-                    player->SetClientControl(me, 1);
                     break;
             }
         }
@@ -2724,9 +2727,16 @@ public:
 
         void PassengerBoarded(Unit* who, int8 /*seatId*/, bool apply) override
         {
-            if (who->IsPlayer())
+            if (Player* player = who->ToPlayer())
+            {
                 if (apply)
                     Start(false, true, who->GetGUID());
+                else // off the horse, at the end or halfway: the player moves on his own again and can be attacked
+                {
+                    player->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NON_ATTACKABLE);
+                    player->SetClientControl(player, true);
+                }
+            }
         }
 
         void WaypointReached(uint32 i)
@@ -2763,8 +2773,6 @@ public:
                     player->getThreatManager().resetAllAggro();
                     break;
                 case 21:
-                    player->SetClientControl(me, 1);
-                    player->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NON_ATTACKABLE);
                     player->ExitVehicle();
                     break;
             }
@@ -3028,12 +3036,15 @@ public:
 
         void PassengerBoarded(Unit* who, int8 /*seatId*/, bool apply) override
         {
-            if (who->IsPlayer())
+            if (Player* player = who->ToPlayer())
             {
-                PlayerOn = true;
-
                 if (apply)
+                {
+                    PlayerOn = true;
                     Start(false, true, who->GetGUID(), NULL, NULL, true);
+                }
+                else // off the bat, at the end or halfway: the player moves on his own again
+                    player->SetClientControl(player, true);
             }
         }
 
@@ -3044,7 +3055,6 @@ public:
             {
                 case 36:
                     player->ExitVehicle();
-                    player->SetClientControl(me, 1);
                     break;
                 default:
                     break;
@@ -3059,8 +3069,9 @@ public:
         {
             npc_escortAI::UpdateAI(diff);
 
+            // the ride is taken over once the player is aboard; without a player there is nobody to take it from
             Player* player = GetPlayerForEscort();
-            if (player)
+            if (!player)
                 return;
 
             if (PlayerOn)
