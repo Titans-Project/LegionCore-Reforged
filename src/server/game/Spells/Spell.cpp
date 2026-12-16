@@ -8304,11 +8304,15 @@ bool Spell::CanAutoCast(Unit* target)
         SelectSpellTargets();
 
         //check if among target units, our WANTED target is as well (->only self cast spells return false)
+        bool found = m_targets.HasDst();
         for (auto& ihit : m_UniqueTargetInfo)
             if (ihit->targetGUID == targetguid)
-                return true;
+                found = true;
 
-        if (m_targets.HasDst())
+        // the targets are picked again when the spell goes off: kept from this check, their travel time and hit roll
+        // would date from the moment the pet chose to cast, before the cast time and any movement
+        CleanupTargetList();
+        if (found)
             return true;
     }
 
