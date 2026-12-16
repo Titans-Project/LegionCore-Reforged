@@ -16307,7 +16307,13 @@ void Unit::AddThreat(Unit* victim, float fThreat, SpellSchoolMask schoolMask, Sp
 void Unit::DeleteThreatList()
 {
     if (CanHaveThreatList(true) && !m_ThreatManager.isThreatListEmpty())
+    {
+        // the clear travels on the realm connection and can overtake a threat update sent on the instance one in the
+        // same tick (a killing blow that opened the fight): the removals follow the update, so nothing stays displayed
+        for (HostileReference* ref : m_ThreatManager.getThreatList())
+            SendThreatRemove(ref);
         SendThreatClear();
+    }
     m_ThreatManager.clearReferences();
 }
 
