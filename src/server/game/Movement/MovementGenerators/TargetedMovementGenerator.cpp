@@ -16,6 +16,7 @@
 #include "CreatureAI.h"
 #include "MoveSpline.h"
 #include "MoveSplineInit.h"
+#include "PetDefines.h"
 #include "Player.h"
 #include "Spell.h"
 #include "ObjectAccessor.h"
@@ -204,7 +205,12 @@ void TargetedMovementGenerator<T, D>::SetTargetLocation(T& owner, bool updateDes
             if (GetTarget()->IsWithinDistInMap(&owner, distance))
                 return;
 
-            GetTarget()->GetClosePoint(x, y, z, size, _offset, _angle);
+            // a pet sent after a target goes straight for it: an angle taken from the target's facing sent it round
+            // to the same side of the target whatever the way it came from
+            if (_angle == 0.f && owner.IsControlledByPlayer())
+                GetTarget()->GetNearPoint(nullptr, x, y, z, size, _offset, GetTarget()->GetAngle(&owner));
+            else
+                GetTarget()->GetClosePoint(x, y, z, size, _offset, _angle);
         }
     }
     else
@@ -442,15 +448,10 @@ static Optional<float> GetVelocity(Unit* owner, Unit* target, G3D::Vector3 const
 
         UnitMoveType moveType = (UnitMoveType)Movement::SelectSpeedType(moveFlags);
         speed = target->GetSpeed(moveType);
+        // a pet left behind catches up at up to 1.3 times its owner's speed, as retail does: without a ceiling it crossed
+        // a long distance in a fraction of a second
         if (playerPet)
-        {
-            float distance = owner->GetDistance2d(dest.x, dest.y) - target->GetObjectSize() - (*speed / 2.f);
-            if (distance > 0.f)
-            {
-                float multiplier = 1.f + (distance / 10.f);
-                *speed *= multiplier;
-            }
-        }
+            *speed *= std::min(std::max(1.0f, 0.75f + (owner->GetDistance(target) - PET_FOLLOW_DIST) * 0.05f), 1.3f);
     }
 
     return speed;
