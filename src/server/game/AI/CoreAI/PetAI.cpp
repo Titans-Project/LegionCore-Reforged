@@ -607,6 +607,7 @@ void PetAI::MovementInform(uint32 moveType, uint32 data)
             me->GetCharmInfo()->SetIsReturning(false);
             me->GetCharmInfo()->SetIsFollowing(true);
             me->GetCharmInfo()->SetIsCommandAttack(false);
+            me->GetCharmInfo()->SetIsCommandFollow(false);
         }
         break;
     }
@@ -624,9 +625,9 @@ bool PetAI::CanAttack(Unit* target)
     // Evaluates wether a pet can attack a specific
     // target based on CommandState, ReactState and other flags
 
-    // Returning - check first since pets returning ignore attacks
+    // Returning - a pet on its way back fights back, unless the owner clicked Follow
     if (me->GetCharmInfo()->IsReturning())
-        return false;
+        return !me->GetCharmInfo()->IsCommandFollow();
 
     // Passive - check now so we don't have to worry about passive in later checks
     if (me->HasReactState(REACT_PASSIVE))

@@ -657,6 +657,7 @@ void WorldSession::HandlePetActionHelper(Unit* pet, ObjectGuid petGuid, uint32 s
                     charmInfo->SetIsAtStay(true);
                     charmInfo->SetIsFollowing(false);
                     charmInfo->SetIsReturning(false);
+                    charmInfo->SetIsCommandFollow(false);
                     charmInfo->SaveStayPosition();
                     break;
                 case COMMAND_FOLLOW:                        //spellid=1792  //FOLLOW
@@ -671,6 +672,7 @@ void WorldSession::HandlePetActionHelper(Unit* pet, ObjectGuid petGuid, uint32 s
                     // Already beside the owner no follow move ends, and the flag would block every attack until the owner moves
                     charmInfo->SetIsReturning(pet->GetDistance(_player) > sWorld->getRate(RATE_TARGET_POS_RECALCULATION_RANGE));
                     charmInfo->SetIsFollowing(false);
+                    charmInfo->SetIsCommandFollow(true);
                     break;
                 case COMMAND_ATTACK:                        //spellid=1792  //ATTACK
                 {
@@ -687,16 +689,11 @@ void WorldSession::HandlePetActionHelper(Unit* pet, ObjectGuid petGuid, uint32 s
                     if (!TargetUnit)
                         return;
 
+                    // any target the owner may attack: a 50 yard limit and the pet's own line of sight dropped the order
+                    // without a word, while the pet finds its way round obstacles on its own
                     if (Unit* owner = pet->GetOwner())
-                        if (owner->GetDistance(TargetUnit) > SIGHT_RANGE_UNIT || !owner->IsValidAttackTarget(TargetUnit))
+                        if (!owner->IsValidAttackTarget(TargetUnit))
                             return;
-
-                    // Not let attack through obstructions
-                    if (sWorld->getBoolConfig(CONFIG_PET_LOS))
-                    {
-                        if (!pet->IsWithinLOSInMap(TargetUnit))
-                            return;
-                    }
 
                     pet->ClearUnitState(UNIT_STATE_FOLLOW);
                     // This is true if pet has no target or has target but targets differs.
@@ -711,6 +708,7 @@ void WorldSession::HandlePetActionHelper(Unit* pet, ObjectGuid petGuid, uint32 s
                             charmInfo->SetIsAtStay(false);
                             charmInfo->SetIsFollowing(false);
                             charmInfo->SetIsReturning(false);
+                            charmInfo->SetIsCommandFollow(false);
 
                             pet->ToCreature()->AI()->AttackStart(TargetUnit);
 
@@ -729,6 +727,7 @@ void WorldSession::HandlePetActionHelper(Unit* pet, ObjectGuid petGuid, uint32 s
                             charmInfo->SetIsAtStay(false);
                             charmInfo->SetIsFollowing(false);
                             charmInfo->SetIsReturning(false);
+                            charmInfo->SetIsCommandFollow(false);
 
                             pet->Attack(TargetUnit, true);
                             pet->SendPetAIReaction(petGuid);
@@ -767,6 +766,7 @@ void WorldSession::HandlePetActionHelper(Unit* pet, ObjectGuid petGuid, uint32 s
                     charmInfo->SetIsAtStay(true);
                     charmInfo->SetIsFollowing(false);
                     charmInfo->SetIsReturning(false);
+                    charmInfo->SetIsCommandFollow(false);
                     charmInfo->SaveStayPosition();
                     break;
 

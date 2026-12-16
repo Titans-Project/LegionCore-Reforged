@@ -1,3 +1,15 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///   Copyright 2008-2012 TrinityCore    ///
+///   <http://www.trinitycore.org/>      ///
+///                                      ///
+////////////////////////////////////////////
+
 /*
  * Copyright (C) 2008-2017 TrinityCore <http://www.trinitycore.org/>
  *
@@ -88,6 +100,8 @@ struct TC_GAME_API CharmInfo
     bool IsFollowing();
     void SetIsReturning(bool val);
     bool IsReturning();
+    void SetIsCommandFollow(bool val);
+    bool IsCommandFollow();
     void SaveStayPosition();
     void GetStayPosition(float &x, float &y, float &z);
 
@@ -104,6 +118,7 @@ private:
     bool m_isAtStay;
     bool m_isFollowing;
     bool m_isReturning;
+    bool m_isCommandFollow;
 };
 
 #endif // ChramInfo_h__
