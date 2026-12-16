@@ -1624,6 +1624,64 @@ class spell_warl_imp_firebolt : public SpellScriptLoader
         }
 };
 
+// Grimoire: Imp - 111859, Grimoire: Voidwalker - 111895, Grimoire: Succubus - 111896, Grimoire: Felhunter - 111897,
+// Grimoire: Felguard - 111898
+class spell_warl_grimoire_of_service : public SpellScriptLoader
+{
+    public:
+        spell_warl_grimoire_of_service() : SpellScriptLoader("spell_warl_grimoire_of_service") { }
+
+        class spell_warl_grimoire_of_service_SpellScript : public SpellScript
+        {
+            PrepareSpellScript(spell_warl_grimoire_of_service_SpellScript);
+
+            // the demon immediately uses one of its special abilities when summoned (Grimoire of Service, 108501)
+            void HandleAfterCast()
+            {
+                Unit* caster = GetCaster();
+                if (!caster)
+                    return;
+
+                uint32 entry = 0;
+                uint32 ability = 0;
+                switch (GetSpellInfo()->Id)
+                {
+                    case 111859: entry = 416;   ability = 89808; break; // Singe Magic, on the warlock
+                    case 111895: entry = 1860;  ability = 17735; break; // Suffering
+                    case 111896: entry = 1863;  ability = 6358;  break; // Seduction
+                    case 111897: entry = 417;   ability = 19647; break; // Spell Lock
+                    case 111898: entry = 17252; ability = 89766; break; // Axe Toss
+                    default: return;
+                }
+
+                std::list<Creature*> demons;
+                caster->GetAllMinionsByEntry(demons, entry);
+                Creature* demon = nullptr;
+                for (Creature* summon : demons)
+                    if (summon->GetUInt32Value(UNIT_FIELD_CREATED_BY_SPELL) == GetSpellInfo()->Id && (!demon || summon->GetGUIDLow() > demon->GetGUIDLow()))
+                        demon = summon;
+
+                if (!demon)
+                    return;
+
+                if (ability == 89808)
+                    demon->CastSpell(caster, ability, true);
+                else if (Unit* target = GetExplTargetUnit())
+                    demon->CastSpell(target, ability, true);
+            }
+
+            void Register() override
+            {
+                AfterCast += SpellCastFn(spell_warl_grimoire_of_service_SpellScript::HandleAfterCast);
+            }
+        };
+
+        SpellScript* GetSpellScript() const override
+        {
+            return new spell_warl_grimoire_of_service_SpellScript();
+        }
+};
+
 // Reap Souls (Artifact) - 216698
 class spell_warl_reap_souls : public SpellScriptLoader
 {
@@ -2504,6 +2562,7 @@ void AddSC_warlock_spell_scripts()
     new spell_warl_eye_laser();
     new spell_warl_demonbolt();
     new spell_warl_imp_firebolt();
+    new spell_warl_grimoire_of_service();
     new spell_warl_reap_souls();
     new spell_warl_call_dreadstalkers();
     new spell_warl_shadow_bite();
