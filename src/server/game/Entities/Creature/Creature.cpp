@@ -917,8 +917,13 @@ void Creature::UpdateMovementFlags()
 
     bool isInAir = (G3D::fuzzyGt(posZ, ground + 0.05f) || G3D::fuzzyLt(posZ, ground - 0.05f)); // Can be underground too, prevent the falling
 
+    // a flying pet or companion of a player moves like a walker, as the retail data has it (TDB 7.3.5 gives the young
+    // dragonhawk ground and water only): the model's own stand and run animations hold it in the air, while flown at
+    // the ground height its owner walks at, it went along the ground with its body as soon as it moved
+    bool const playerFlyerOnGround = IsControlledByPlayer() && GetMovementTemplate().IsFlightAllowed() && !GetMovementTemplate().IsGroundAllowed();
+
     // Creature has a flight state enabled in db
-    if (GetMovementTemplate().IsFlightAllowed() && (isInAir || !GetMovementTemplate().IsGroundAllowed()) && !IsFalling())
+    if (GetMovementTemplate().IsFlightAllowed() && (isInAir || !GetMovementTemplate().IsGroundAllowed()) && !IsFalling() && !playerFlyerOnGround)
     {
         if (GetMovementTemplate().CanFly())
             SetCanFly(true);
