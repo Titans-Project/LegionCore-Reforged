@@ -2654,8 +2654,9 @@ bool Creature::canStartAttack(Unit const* who, bool force) const
                 if (IsWithinDistInMap(victim, sWorld->getFloatConfig(CONFIG_CREATURE_FAMILY_ASSISTANCE_RADIUS)))
                     force = true;
 
-        // this check never happent in LoS for neutralToALL creatures as they by default have reactorAI or PassiveAI
-        if (!force && (/*IsNeutralToAll() || */!IsWithinDistInMap(who, GetAttackDistance(who) + m_CombatDistance, true, true)))
+        // a creature neutral to all never starts a fight on sight, as in TrinityCore: one with a script of its own (the
+        // default AI already keeps out of this) went for a player who had only switched his attack on from afar
+        if (!force && (IsNeutralToAll() || !IsWithinDistInMap(who, GetAttackDistance(who) + m_CombatDistance, true, true)))
             return false;
     }
 
