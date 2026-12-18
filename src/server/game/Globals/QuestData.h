@@ -117,7 +117,7 @@ struct WorldQuest
     WorldQuestTemplate const* worldQuest = nullptr;
     WorldQuestTypeReward typeReward = WORLD_QUEST_TYPE_REWARD_NONE;
     WorldQuestItem ItemList[MAX_CLASSES];
-    WorldQuestRecipe const* Recipe;
+    WorldQuestRecipe const* Recipe = nullptr;
     std::set<WorldQuestState> State;
     uint32 QuestID = 0;
     uint32 VariableID = 0;
@@ -203,7 +203,8 @@ public:
     static QuestDataStoreMgr* instance();
 
     WorldQuestMap const* GetWorldQuestMap() const;
-    WorldQuest const* GetWorldQuest(Quest const* Quest);
+    // a copy: the world quest itself may be reset by another thread while the caller reads it
+    Optional<WorldQuest> GetWorldQuest(Quest const* Quest);
     std::set<Quest const*> const* GetWorldQuestTask(uint32 areaId) const;
     void LoadWorldQuestTemplates();
     void GenerateWorldQuestUpdate();
@@ -256,8 +257,12 @@ public:
     void SetQuestObjectiveBuggedState(uint32 questId, uint32 objectiveId, bool working);
 
     ExclusiveQuestGroups mExclusiveQuestGroups;
-    uint32 WorldLegionInvasionZoneID = 0;
+    std::atomic<uint32> WorldLegionInvasionZoneID{ 0 };
     std::atomic<bool> needWait;
+
+    // the world quests are written by the world thread and by the map threads (commands, events):
+    // hold this lock while walking GetWorldQuestMap or a GetWorldQuestTask set
+    std::unique_lock<std::recursive_mutex> LockWorldQuests() const { return std::unique_lock<std::recursive_mutex>(_worldQuestLock); }
 
 private:
     void LoadAreaQuestRelations();
@@ -274,7 +279,7 @@ private:
     void CheckItemForSpec(std::set<uint8>& classListH, std::set<uint8>& classListA, ItemTemplate const* proto, WorldQuest* Wq);
     bool CheckItemForHorde(ItemTemplate const* proto);
     bool CheckItemForAlliance(ItemTemplate const* proto);
-    void SaveWorldQuest();
+    void SaveWorldQuest(bool waitForCommit = false);
     void ResetWorldQuest();
     bool CanBeActivate(WorldQuestTemplate const* qTemplate, WorldQuestUpdate const* questUpdate);
     WorldQuestRecipe const* GetRecipesForQuest(uint32 QuestID);
@@ -291,6 +296,8 @@ private:
     std::unordered_map<uint32, WorldQuestItemList> _worldQuestItemByDungeonMap;  // dungeon world quests: the loot of their own dungeon, by map
     WorldQuestItemList _worldQuestCAItem;
     WorldQuestMap _worldQuest;
+    mutable std::recursive_mutex _worldQuestLock;
+    std::vector<WorldQuestTemplateMap> _retiredWorldQuestTemplates;   // a reload keeps the old templates alive for the copies still pointing at them
     WorldQuestRecipeMap _worldQuestRecipes;
     QuestTemplateLocaleContainer _questTemplateLocaleStore;
     QuestRequestItemsLocaleContainer _questRequestItemsLocaleStore;

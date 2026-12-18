@@ -336,9 +336,9 @@ void WorldSession::HandleQueryTreasurePicker(WorldPackets::Quest::QueryTreasureP
             itemRew.ItemCount = ItemCount;
 
             uint32 modTreeID = 0;
-            auto bonusTree = GetPlayer()->GetWorldQuestBonusTreeMod(wq);
+            auto bonusTree = GetPlayer()->GetWorldQuestBonusTreeMod(&*wq);
             modTreeID = std::get<0>(bonusTree);
-            uint32 needLevel = GetPlayer()->GetWorldQuestRewardItemLevel(wq);
+            uint32 needLevel = GetPlayer()->GetWorldQuestRewardItemLevel(&*wq);
 
             itemRew.Item.ItemBonus.emplace();
             itemRew.Item.ItemBonus->Context = modTreeID;
@@ -982,6 +982,7 @@ void WorldSession::HandleRequestWorldQuestUpdate(WorldPackets::Quest::RequestWor
     WorldPackets::Quest::WorldQuestUpdate response;
     if (_player->getLevel() >= MAX_LEVEL && sWorld->getBoolConfig(CONFIG_WORLD_QUEST))
     {
+        auto worldQuestLock = sQuestDataStore->LockWorldQuests();
         if (WorldQuestMap const* worldQuestInfo = sQuestDataStore->GetWorldQuestMap())
         {
             for (auto const& itr : *worldQuestInfo)
@@ -989,7 +990,7 @@ void WorldSession::HandleRequestWorldQuestUpdate(WorldPackets::Quest::RequestWor
                 for (auto const& iter : itr.second)
                 {
                     WorldQuest const* worldQuest = &iter.second;
-                    if (!worldQuest || _player->WorldQuestCompleted(worldQuest->QuestID))
+                    if (!worldQuest->quest || !worldQuest->worldQuest || _player->WorldQuestCompleted(worldQuest->QuestID))
                         continue;
 
                     // Don't send expired world quests to the client
@@ -1074,7 +1075,7 @@ void WorldSession::HandleRequestAreaPoiUpdate(WorldPackets::Quest::RequestAreaPo
     {
         // Legion invasion zone POIs (wrapper quests 45812/45838/45839/45840)
         Quest const* quest = sQuestDataStore->GetQuestTemplate(45812);
-        if (WorldQuest const* worldQuest = sQuestDataStore->GetWorldQuest(quest))
+        if (auto worldQuest = sQuestDataStore->GetWorldQuest(quest))
         {
             if (worldQuest->ResetTime > GameTime::GetGameTime())
             {
@@ -1084,7 +1085,7 @@ void WorldSession::HandleRequestAreaPoiUpdate(WorldPackets::Quest::RequestAreaPo
             }
         }
         quest = sQuestDataStore->GetQuestTemplate(45838);
-        if (WorldQuest const* worldQuest = sQuestDataStore->GetWorldQuest(quest))
+        if (auto worldQuest = sQuestDataStore->GetWorldQuest(quest))
         {
             if (worldQuest->ResetTime > GameTime::GetGameTime())
             {
@@ -1094,7 +1095,7 @@ void WorldSession::HandleRequestAreaPoiUpdate(WorldPackets::Quest::RequestAreaPo
             }
         }
         quest = sQuestDataStore->GetQuestTemplate(45839);
-        if (WorldQuest const* worldQuest = sQuestDataStore->GetWorldQuest(quest))
+        if (auto worldQuest = sQuestDataStore->GetWorldQuest(quest))
         {
             if (worldQuest->ResetTime > GameTime::GetGameTime())
             {
@@ -1104,7 +1105,7 @@ void WorldSession::HandleRequestAreaPoiUpdate(WorldPackets::Quest::RequestAreaPo
             }
         }
         quest = sQuestDataStore->GetQuestTemplate(45840);
-        if (WorldQuest const* worldQuest = sQuestDataStore->GetWorldQuest(quest))
+        if (auto worldQuest = sQuestDataStore->GetWorldQuest(quest))
         {
             if (worldQuest->ResetTime > GameTime::GetGameTime())
             {
@@ -1147,42 +1148,42 @@ void WorldSession::HandleRequestAreaPoiUpdate(WorldPackets::Quest::RequestAreaPo
     // World Bosses Argus
     if (sGameEventMgr->IsActiveEvent(227))
     {
-        if (WorldQuest const* worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49171)))
+        if (auto worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49171)))
             response.Pois.emplace_back(worldQuest->StartTime, 5380, worldQuest->Timer, worldQuest->VariableID, worldQuest->Value);
 
         needSend = true;
     }
     if (sGameEventMgr->IsActiveEvent(226))
     {
-        if (WorldQuest const* worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49169)))
+        if (auto worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49169)))
             response.Pois.emplace_back(worldQuest->StartTime, 5381, worldQuest->Timer, worldQuest->VariableID, worldQuest->Value);
 
         needSend = true;
     }
     if (sGameEventMgr->IsActiveEvent(229))
     {
-        if (WorldQuest const* worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49166)))
+        if (auto worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49166)))
             response.Pois.emplace_back(worldQuest->StartTime, 5379, worldQuest->Timer, worldQuest->VariableID, worldQuest->Value);
 
         needSend = true;
     }
     if (sGameEventMgr->IsActiveEvent(231))
     {
-        if (WorldQuest const* worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49167)))
+        if (auto worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49167)))
             response.Pois.emplace_back(worldQuest->StartTime, 5377, worldQuest->Timer, worldQuest->VariableID, worldQuest->Value);
 
         needSend = true;
     }
     if (sGameEventMgr->IsActiveEvent(228))
     {
-        if (WorldQuest const* worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49168)))
+        if (auto worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49168)))
             response.Pois.emplace_back(worldQuest->StartTime, 5375, worldQuest->Timer, worldQuest->VariableID, worldQuest->Value);
 
         needSend = true;
     }
     if (sGameEventMgr->IsActiveEvent(230))
     {
-        if (WorldQuest const* worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49170)))
+        if (auto worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49170)))
             response.Pois.emplace_back(worldQuest->StartTime, 5376, worldQuest->Timer, worldQuest->VariableID, worldQuest->Value);
 
         needSend = true;
@@ -1190,84 +1191,84 @@ void WorldSession::HandleRequestAreaPoiUpdate(WorldPackets::Quest::RequestAreaPo
     // Invasion Point Argus
     if (sGameEventMgr->IsActiveEvent(180))
     {
-        if (WorldQuest const* worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49098)))
+        if (auto worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49098)))
             response.Pois.emplace_back(worldQuest->StartTime, 5359, worldQuest->Timer, worldQuest->VariableID, worldQuest->Value);
 
         needSend = true;
     }
     if (sGameEventMgr->IsActiveEvent(181))
     {
-        if (WorldQuest const* worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49091)))
+        if (auto worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49091)))
             response.Pois.emplace_back(worldQuest->StartTime, 5372, worldQuest->Timer, worldQuest->VariableID, worldQuest->Value);
 
         needSend = true;
     }
     if (sGameEventMgr->IsActiveEvent(182))
     {
-        if (WorldQuest const* worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49099)))
+        if (auto worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49099)))
             response.Pois.emplace_back(worldQuest->StartTime, 5366, worldQuest->Timer, worldQuest->VariableID, worldQuest->Value);
 
         needSend = true;
     }
     if (sGameEventMgr->IsActiveEvent(183))
     {
-        if (WorldQuest const* worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(48982)))
+        if (auto worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(48982)))
             response.Pois.emplace_back(worldQuest->StartTime, 5373, worldQuest->Timer, worldQuest->VariableID, worldQuest->Value);
 
         needSend = true;
     }
     if (sGameEventMgr->IsActiveEvent(184))
     {
-        if (WorldQuest const* worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49096)))
+        if (auto worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49096)))
             response.Pois.emplace_back(worldQuest->StartTime, 5368, worldQuest->Timer, worldQuest->VariableID, worldQuest->Value);
 
         needSend = true;
     }
     if (sGameEventMgr->IsActiveEvent(185))
     {
-        if (WorldQuest const* worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49091)))
+        if (auto worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49091)))
             response.Pois.emplace_back(worldQuest->StartTime, 5360, worldQuest->Timer, worldQuest->VariableID, worldQuest->Value);
 
         needSend = true;
     }
     if (sGameEventMgr->IsActiveEvent(186))
     {
-        if (WorldQuest const* worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49098)))
+        if (auto worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49098)))
             response.Pois.emplace_back(worldQuest->StartTime, 5370, worldQuest->Timer, worldQuest->VariableID, worldQuest->Value);
 
         needSend = true;
     }
     if (sGameEventMgr->IsActiveEvent(187))
     {
-        if (WorldQuest const* worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49097)))
+        if (auto worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49097)))
             response.Pois.emplace_back(worldQuest->StartTime, 5350, worldQuest->Timer, worldQuest->VariableID, worldQuest->Value);
 
         needSend = true;
     }
     if (sGameEventMgr->IsActiveEvent(188))
     {
-        if (WorldQuest const* worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(48982)))
+        if (auto worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(48982)))
             response.Pois.emplace_back(worldQuest->StartTime, 5367, worldQuest->Timer, worldQuest->VariableID, worldQuest->Value);
 
         needSend = true;
     }
     if (sGameEventMgr->IsActiveEvent(189))
     {
-        if (WorldQuest const* worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49099)))
+        if (auto worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49099)))
             response.Pois.emplace_back(worldQuest->StartTime, 5371, worldQuest->Timer, worldQuest->VariableID, worldQuest->Value);
 
         needSend = true;
     }
     if (sGameEventMgr->IsActiveEvent(190))
     {
-        if (WorldQuest const* worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49096)))
+        if (auto worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49096)))
             response.Pois.emplace_back(worldQuest->StartTime, 5374, worldQuest->Timer, worldQuest->VariableID, worldQuest->Value);
 
         needSend = true;
     }
     if (sGameEventMgr->IsActiveEvent(191))
     {
-        if (WorldQuest const* worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49097)))
+        if (auto worldQuest = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(49097)))
             response.Pois.emplace_back(worldQuest->StartTime, 5369, worldQuest->Timer, worldQuest->VariableID, worldQuest->Value);
 
         needSend = true;

@@ -4667,7 +4667,7 @@ public:
 
         sQuestDataStore->ForceStartLegionAssault(zoneID);
 
-        handler->PSendSysMessage("Legion Assault active in zone %u", sQuestDataStore->WorldLegionInvasionZoneID);
+        handler->PSendSysMessage("Legion Assault active in zone %u", sQuestDataStore->WorldLegionInvasionZoneID.load());
         return true;
     }
 

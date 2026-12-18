@@ -60,7 +60,19 @@ WorldQuestMap const* QuestDataStoreMgr::GetWorldQuestMap() const
 
 void QuestDataStoreMgr::LoadWorldQuestTemplates()
 {
+    std::lock_guard<std::recursive_mutex> guard(_worldQuestLock);
+
+    // a reload: the world quests in memory point at the old templates, save them and load them back with the new ones
+    if (!_worldQuest.empty())
+    {
+        SaveWorldQuest(true);                           // read back just below
+        _worldQuest.clear();
+        WorldLegionInvasionZoneID = 0;
+    }
+
     _worldQuestAreaTaskStore.clear();
+    if (!_worldQuestTemplate.empty())
+        _retiredWorldQuestTemplates.push_back(std::move(_worldQuestTemplate));
     _worldQuestTemplate.clear();
     for (uint8 i = 0; i < QUEST_INFO_MAX; ++i)
     {
@@ -1797,6 +1809,7 @@ WorldQuestUpdate const* QuestDataStoreMgr::GetWorldQuestUpdate(uint32 QuestID, u
 
 void QuestDataStoreMgr::GenerateWorldQuestUpdate()
 {
+    std::lock_guard<std::recursive_mutex> guard(_worldQuestLock);
     TC_LOG_DEBUG("worldquest", "GenerateWorldQuestUpdate");
 
     // 7637 - suramar, 7558 - valsharah, 7541 - stormheim, 7503 - highmountain, 7334 - azsuna, 7543 - Broken Shore
@@ -1854,7 +1867,7 @@ void QuestDataStoreMgr::GenerateWorldQuestUpdate()
                 if (countMaxQuest <= 0 && wqTemplate->AllMax)
                     break;
 
-                TC_LOG_DEBUG("worldquest", "GenerateWorldQuestUpdate QuestInfoID %u countQuest %i _wQS %zu ZoneID %u countMaxQuest %u WorldLegionInvasionZoneID %u", wqTemplate->QuestInfoID, countQuest, _wQS.size(), ZoneID, countMaxQuest, WorldLegionInvasionZoneID);
+                TC_LOG_DEBUG("worldquest", "GenerateWorldQuestUpdate QuestInfoID %u countQuest %i _wQS %zu ZoneID %u countMaxQuest %u WorldLegionInvasionZoneID %u", wqTemplate->QuestInfoID, countQuest, _wQS.size(), ZoneID, countMaxQuest, WorldLegionInvasionZoneID.load());
 
                 while (countQuest > 0 && !_wQS.empty())
                 {
@@ -1918,7 +1931,7 @@ void QuestDataStoreMgr::GenerateWorldQuestUpdate()
 
             int16 countMaxQuest = wqTemplate->AllMax;
 
-            TC_LOG_DEBUG("worldquest", "GenerateWorldQuestUpdate countMaxQuest %u WorldLegionInvasionZoneID %u", countMaxQuest, WorldLegionInvasionZoneID);
+            TC_LOG_DEBUG("worldquest", "GenerateWorldQuestUpdate countMaxQuest %u WorldLegionInvasionZoneID %u", countMaxQuest, WorldLegionInvasionZoneID.load());
 
             for (auto& v : _worldQuestSet[wqTemplate->QuestInfoID])
             {
@@ -1989,6 +2002,7 @@ void QuestDataStoreMgr::GenerateWorldQuestUpdate()
 
 void QuestDataStoreMgr::GenerateInvasionPointUpdate()
 {
+    std::lock_guard<std::recursive_mutex> guard(_worldQuestLock);
     TC_LOG_DEBUG("worldquest", "GenerateInvasionPointUpdate");
 
     ResetWorldQuest();
@@ -2022,7 +2036,7 @@ void QuestDataStoreMgr::GenerateInvasionPointUpdate()
                 for (auto& vwq : _worldQuest[ZoneID])
                 {
                     WorldQuest& Wq = vwq.second;
-                    if (Wq.quest->QuestInfoID == QuestInfoID)
+                    if (Wq.quest && Wq.quest->QuestInfoID == QuestInfoID)
                     {
                         countQuest--;
                         countMaxQuest--;
@@ -2837,8 +2851,9 @@ bool QuestDataStoreMgr::CheckItemForAlliance(ItemTemplate const* proto)
     return true;
 }
 
-void QuestDataStoreMgr::SaveWorldQuest()
+void QuestDataStoreMgr::SaveWorldQuest(bool waitForCommit /*= false*/)
 {
+    std::lock_guard<std::recursive_mutex> guard(_worldQuestLock);
     CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
     CharacterDatabasePreparedStatement* stmt = nullptr;
 
@@ -2851,7 +2866,7 @@ void QuestDataStoreMgr::SaveWorldQuest()
         for (auto& vs : v.second)
         {
             WorldQuest* worldQuest = &vs.second;
-            if (!worldQuest)
+            if (!worldQuest->quest)
                 continue;
 
             uint8 index = 0;
@@ -2885,11 +2900,16 @@ void QuestDataStoreMgr::SaveWorldQuest()
             trans->Append(stmt);
         }
     }
-    CharacterDatabase.CommitTransaction(trans);
+
+    if (waitForCommit)
+        CharacterDatabase.DirectCommitTransaction(trans);
+    else
+        CharacterDatabase.CommitTransaction(trans);
 }
 
 void QuestDataStoreMgr::CleanupExpiredWorldQuestStates()
 {
+    std::lock_guard<std::recursive_mutex> guard(_worldQuestLock);
     time_t now = GameTime::GetGameTime();
 
     for (auto& itr : _worldQuest)
@@ -2917,6 +2937,7 @@ void QuestDataStoreMgr::CleanupExpiredWorldQuestStates()
 
 void QuestDataStoreMgr::ResetWorldQuest()
 {
+    std::lock_guard<std::recursive_mutex> guard(_worldQuestLock);
     needWait = true;
     TC_LOG_DEBUG("worldquest", "ResetWorldQuest()");
 
@@ -2973,6 +2994,7 @@ void QuestDataStoreMgr::SetQuestObjectiveBuggedState(uint32 questId, uint32 obje
 
 void QuestDataStoreMgr::ClearWorldQuest()
 {
+    std::lock_guard<std::recursive_mutex> guard(_worldQuestLock);
     TC_LOG_DEBUG("worldquest", "ClearWorldQuest()");
 
     CharacterDatabase.Execute("TRUNCATE world_quest;");
@@ -3012,6 +3034,7 @@ void QuestDataStoreMgr::ClearWorldQuest()
 
 void QuestDataStoreMgr::ForceStartLegionAssault(uint32 zoneID)
 {
+    std::lock_guard<std::recursive_mutex> guard(_worldQuestLock);
     TC_LOG_INFO("worldquest", "ForceStartLegionAssault: zoneID=%u", zoneID);
 
     // Step 1: Clean existing invasion quests (139/142/146)
@@ -3160,16 +3183,25 @@ void QuestDataStoreMgr::ForceStartLegionAssault(uint32 zoneID)
     TC_LOG_INFO("worldquest", "ForceStartLegionAssault: Done. Invasion active in zone %u", zoneID);
 }
 
-WorldQuest const* QuestDataStoreMgr::GetWorldQuest(Quest const* quest)
+Optional<WorldQuest> QuestDataStoreMgr::GetWorldQuest(Quest const* quest)
 {
     if (!quest)
-        return nullptr;
+        return {};
 
-    return Trinity::Containers::MapGetValuePtr(_worldQuest[quest->QuestSortID], quest->GetQuestId());
+    std::lock_guard<std::recursive_mutex> guard(_worldQuestLock);
+    auto zone = _worldQuest.find(quest->QuestSortID);     // a lookup only: operator[] would insert an empty zone
+    if (zone == _worldQuest.end())
+        return {};
+
+    if (WorldQuest const* worldQuest = Trinity::Containers::MapGetValuePtr(zone->second, quest->GetQuestId()))
+        return *worldQuest;
+
+    return {};
 }
 
 WorldQuest const* QuestDataStoreMgr::GenerateNewWorldQuest(uint32 QuestID, uint32 VariableID)
 {
+    std::lock_guard<std::recursive_mutex> guard(_worldQuestLock);
     TC_LOG_DEBUG("worldquest", "GenerateNewWorldQuest QuestID %u", QuestID);
 
     Quest const* quest = GetQuestTemplate(QuestID);
@@ -3189,6 +3221,10 @@ WorldQuest const* QuestDataStoreMgr::GenerateNewWorldQuest(uint32 QuestID, uint3
 
 WorldQuest const* QuestDataStoreMgr::GenerateWorldQuest(WorldQuestUpdate const* questUpdate, WorldQuestTemplate const* wqTemplate)
 {
+    std::lock_guard<std::recursive_mutex> guard(_worldQuestLock);
+    if (!questUpdate || !questUpdate->quest || !wqTemplate)
+        return nullptr;
+
     WorldQuest& Wq = _worldQuest[questUpdate->quest->QuestSortID][questUpdate->QuestID];
     Wq.QuestID = questUpdate->QuestID;
     Wq.VariableID = questUpdate->VariableID;
@@ -3220,6 +3256,7 @@ WorldQuest const* QuestDataStoreMgr::GenerateWorldQuest(WorldQuestUpdate const* 
 
 void QuestDataStoreMgr::ResetWorldQuest(uint32 QuestID)
 {
+    std::lock_guard<std::recursive_mutex> guard(_worldQuestLock);
     needWait = true;
     TC_LOG_DEBUG("worldquest", "ResetWorldQuest %u", QuestID);
 
@@ -3332,6 +3369,7 @@ void QuestDataStoreMgr::RemoveWorldQuestTask(Quest const* quest)
 
 std::set<Quest const*> const* QuestDataStoreMgr::GetWorldQuestTask(uint32 areaId) const
 {
+    std::lock_guard<std::recursive_mutex> guard(_worldQuestLock);
     return Trinity::Containers::MapGetValuePtr(_worldQuestAreaTaskStore, areaId);
 }
 
@@ -3369,6 +3407,7 @@ static bool IsWorldQuestInCurrentPatch(Quest const* quest)
 
 bool QuestDataStoreMgr::CanBeActivate(WorldQuestTemplate const* qTemplate, WorldQuestUpdate const* questUpdate)
 {
+    std::lock_guard<std::recursive_mutex> guard(_worldQuestLock);
     if (!qTemplate)
         return false;
 

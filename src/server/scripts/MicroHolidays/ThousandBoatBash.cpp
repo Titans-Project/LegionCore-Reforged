@@ -242,7 +242,7 @@ struct npc_fizzle_brassbolts : ScriptedAI
 
         if (Player* player = who->ToPlayer())
         {
-            if (WorldQuest const* wq = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(45806)))
+            if (auto wq = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(45806)))
             {
                 if (!player->WorldQuestCompleted(45806) && player->GetQuestStatus(45806) == QUEST_STATUS_INCOMPLETE)
                 {
@@ -277,7 +277,7 @@ struct npc_tu_luak : ScriptedAI
 
         if (Player* player = who->ToPlayer())
         {
-            if (WorldQuest const* wq = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(45806)))
+            if (auto wq = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(45806)))
             {
                 if (!player->WorldQuestCompleted(45806) && player->GetQuestStatus(45806) == QUEST_STATUS_INCOMPLETE)
                 {
@@ -312,7 +312,7 @@ struct npc_theldurin_the_lost : ScriptedAI
 
         if (Player* player = who->ToPlayer())
         {
-            if (WorldQuest const* wq = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(45806)))
+            if (auto wq = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(45806)))
             {
                 if (!player->WorldQuestCompleted(45806) && player->GetQuestStatus(45806) == QUEST_STATUS_INCOMPLETE)
                 {
@@ -347,7 +347,7 @@ struct npc_ilthine_sunsong : ScriptedAI
 
         if (Player* player = who->ToPlayer())
         {
-            if (WorldQuest const* wq = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(45806)))
+            if (auto wq = sQuestDataStore->GetWorldQuest(sQuestDataStore->GetQuestTemplate(45806)))
             {
                 if (!player->WorldQuestCompleted(45806) && player->GetQuestStatus(45806) == QUEST_STATUS_INCOMPLETE)
                 {
