@@ -2235,17 +2235,19 @@ public:
             float const heightAboveGround = startPos.GetPositionZ() - curGround;
 
             uint32 steps = 0;
+            bool blocked = false;
             for (float dist = STEP; dist <= range; dist += STEP)
             {
                 float const nextX = startPos.GetPositionX() + dist * std::cos(angle);
                 float const nextY = startPos.GetPositionY() + dist * std::sin(angle);
                 float const nextGround = map->GetHeight(phases, nextX, nextY, curGround + MAX_STEP_HEIGHT, true, MAX_STEP_HEIGHT * 2.0f);
 
-                if (nextGround <= INVALID_HEIGHT || std::fabs(nextGround - curGround) > MAX_STEP_HEIGHT)
+                if (nextGround <= INVALID_HEIGHT || std::fabs(nextGround - curGround) > MAX_STEP_HEIGHT
+                    || !map->isInLineOfSight(curX, curY, curGround + MAX_STEP_HEIGHT, nextX, nextY, nextGround + MAX_STEP_HEIGHT, phases, VMAP::ModelIgnoreFlags::Nothing))
+                {
+                    blocked = true;
                     break;
-
-                if (!map->isInLineOfSight(curX, curY, curGround + MAX_STEP_HEIGHT, nextX, nextY, nextGround + MAX_STEP_HEIGHT, phases, VMAP::ModelIgnoreFlags::Nothing))
-                    break;
+                }
 
                 curX = nextX;
                 curY = nextY;
@@ -2263,6 +2265,10 @@ public:
             }
             else if (steps % STEPS_PER_WAYPOINT == 0)
                 path.pop_back();                                // the end point already closes the path
+
+            // an obstacle ends the movement, not the spell: the orb stays there until its duration runs out
+            if (blocked)
+                at->SetDespawnAtDestination(false);
 
             endPos.Relocate(curX, curY, curGround + heightAboveGround);
             return true;
