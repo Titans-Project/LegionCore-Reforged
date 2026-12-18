@@ -3586,6 +3586,10 @@ void Spell::preparePetCast(SpellCastTargets const* targets, Unit* target, Unit* 
     m_castItemGUID.Clear();
     InitExplicitTargets(*targets);
 
+    // as in prepare: without a visual, the first spell the player gives his pet goes off unseen
+    if (!m_SpellVisual)
+        m_SpellVisual = m_spellInfo->GetSpellXSpellVisualId(m_caster, m_targets.GetUnitTarget() ? m_targets.GetUnitTarget() : m_caster);
+
     // Fill aura scaling information
     if (m_caster->IsControlledByPlayer() && !m_spellInfo->IsPassive() && m_spellInfo->SpellLevel && !m_spellInfo->IsChanneled() && !(_triggeredCastFlags & TRIGGERED_IGNORE_AURA_SCALING))
     {
