@@ -2273,6 +2273,19 @@ public:
             endPos.Relocate(curX, curY, curGround + heightAboveGround);
             return true;
         }
+
+        // slowed on its first enemy: the client keeps the old path when the new one outlasts the orb, so it ends with the orb
+        void ModifyMoveSpeed(float& speed) override
+        {
+            std::vector<G3D::Vector3> const points = at->GetSplineInfo().VerticesPoints;
+            float length = 0.0f;
+            for (size_t i = 1; i < points.size(); ++i)
+                length += (points[i] - points[i - 1]).length();
+
+            int32 const remaining = at->GetDuration();
+            if (remaining > 0 && speed > 0.0f && length / speed * IN_MILLISECONDS > remaining)
+                speed = length * IN_MILLISECONDS / remaining;
+        }
     };
 
     AreaTriggerAI* GetAI(AreaTrigger* areatrigger) const override

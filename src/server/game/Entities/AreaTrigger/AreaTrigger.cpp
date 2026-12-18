@@ -1178,11 +1178,15 @@ void AreaTrigger::DoAction(Unit* unit, ActionInfo& action)
         case AT_ACTION_TYPE_RE_PATCH: // 16
         {
             // empty for triggers that do not move, a single point for circles
-            if (_spline.VerticesPoints.size() < 2)
+            if (_spline.VerticesPoints.size() < 2 || movespline->Finalized())
                 break;
 
-            _spline.VerticesPoints[0] = G3D::Vector3(GetPositionX(), GetPositionY(), GetPositionZ());
-            _spline.VerticesPoints[1] = G3D::Vector3(GetPositionX(), GetPositionY(), GetPositionZ());
+            // the new path starts here and keeps only the points still ahead, the ones behind would send the trigger back
+            G3D::Vector3 const here(GetPositionX(), GetPositionY(), GetPositionZ());
+            std::vector<G3D::Vector3> ahead{ here, here };
+            for (size_t i = std::max(movespline->_currentSplineIdx(), 0) + 1; i < _spline.VerticesPoints.size(); ++i)
+                ahead.push_back(_spline.VerticesPoints[i]);
+            _spline.VerticesPoints = std::move(ahead);
             _reachedDestination = true;
             InitSplines();
 			if(atInfo.spellId != 84714) // Fix for mage frozen orb appearing to long
