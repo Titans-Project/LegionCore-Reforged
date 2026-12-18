@@ -16,6 +16,8 @@
  * Scriptnames of files in this file should be prefixed with "spell_mage_".
  */
 
+#include "AreaTrigger.h"
+#include "AreaTriggerAI.h"
 #include "ScriptMgr.h"
 #include "SpellScript.h"
 #include "SpellAuraEffects.h"
@@ -2198,6 +2200,81 @@ public:
 	}
 };*/
 
+// 84714 - Frozen Orb
+// The orb follows the ground and stops at the first wall or ledge in its way: a straight line drawn without the terrain
+// went through walls and on into the air off a platform
+class at_mage_frozen_orb : public AreaTriggerScript
+{
+public:
+    at_mage_frozen_orb() : AreaTriggerScript("at_mage_frozen_orb") { }
+
+    struct at_mage_frozen_orbAI : AreaTriggerAI
+    {
+        at_mage_frozen_orbAI(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) { }
+
+        bool CalculateSpline(Position const* /*pos*/, Position& startPos, Position& endPos, std::vector<Position>& path) override
+        {
+            static constexpr float STEP = 1.0f;                 // yards between two looks at the ground
+            static constexpr float MAX_STEP_HEIGHT = 1.5f;      // a higher rise is a wall, a deeper fall a ledge
+            static constexpr uint32 STEPS_PER_WAYPOINT = 4;
+
+            Map* map = at->GetMap();
+            std::set<uint32> const& phases = at->GetPhases();
+            float const range = at->GetAreaTriggerInfo().Distance;
+            float const angle = at->GetOrientation() + at->GetAreaTriggerInfo().AngleToCaster;
+
+            startPos.Relocate(at->GetPositionX(), at->GetPositionY(), at->GetPositionZ(), at->GetOrientation());
+
+            float curX = startPos.GetPositionX();
+            float curY = startPos.GetPositionY();
+            float curGround = map->GetHeight(phases, curX, curY, startPos.GetPositionZ() + MAX_STEP_HEIGHT);
+            if (curGround <= INVALID_HEIGHT)
+                curGround = startPos.GetPositionZ();
+
+            // the orb keeps the height it was cast at above the ground
+            float const heightAboveGround = startPos.GetPositionZ() - curGround;
+
+            uint32 steps = 0;
+            for (float dist = STEP; dist <= range; dist += STEP)
+            {
+                float const nextX = startPos.GetPositionX() + dist * std::cos(angle);
+                float const nextY = startPos.GetPositionY() + dist * std::sin(angle);
+                float const nextGround = map->GetHeight(phases, nextX, nextY, curGround + MAX_STEP_HEIGHT, true, MAX_STEP_HEIGHT * 2.0f);
+
+                if (nextGround <= INVALID_HEIGHT || std::fabs(nextGround - curGround) > MAX_STEP_HEIGHT)
+                    break;
+
+                if (!map->isInLineOfSight(curX, curY, curGround + MAX_STEP_HEIGHT, nextX, nextY, nextGround + MAX_STEP_HEIGHT, phases, VMAP::ModelIgnoreFlags::Nothing))
+                    break;
+
+                curX = nextX;
+                curY = nextY;
+                curGround = nextGround;
+
+                if (++steps % STEPS_PER_WAYPOINT == 0)
+                    path.emplace_back(curX, curY, curGround + heightAboveGround);
+            }
+
+            // stopped at once: half a step on, a path of no length would give the orb no movement at all
+            if (!steps)
+            {
+                curX = startPos.GetPositionX() + STEP * 0.5f * std::cos(angle);
+                curY = startPos.GetPositionY() + STEP * 0.5f * std::sin(angle);
+            }
+            else if (steps % STEPS_PER_WAYPOINT == 0)
+                path.pop_back();                                // the end point already closes the path
+
+            endPos.Relocate(curX, curY, curGround + heightAboveGround);
+            return true;
+        }
+    };
+
+    AreaTriggerAI* GetAI(AreaTrigger* areatrigger) const override
+    {
+        return new at_mage_frozen_orbAI(areatrigger);
+    }
+};
+
 void AddSC_mage_spell_scripts()
 {
     new spell_mage_mirror_image_summon();
@@ -2243,4 +2320,5 @@ void AddSC_mage_spell_scripts()
     RegisterSpellScript(spell_mage_phoenixs_flames);
     RegisterAuraScript(spell_mage_hot_streak);
 	//new areatrigger_at_mage_frozen_orb();
+    new at_mage_frozen_orb();
 }
