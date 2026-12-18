@@ -3347,8 +3347,9 @@ bool Creature::_IsTargetAcceptable(const Unit* target) const
     if (myVictim == target || targetVictim == this || IsHostileTo(target))
         return true;
 
-    // if the target's victim is friendly, and the target is neutral, the target is acceptable
-    if (targetVictim && IsFriendlyTo(targetVictim))
+    // if the target's victim is friendly, and the target is neutral, the target is acceptable; not for a player or his pet,
+    // that a creature neutral to him would otherwise join a fight he started against one of its kind
+    if (targetVictim && IsFriendlyTo(targetVictim) && !target->IsControlledByPlayer())
         return true;
 
     // if the target's victim is not friendly, or the target is friendly, the target is not acceptable
