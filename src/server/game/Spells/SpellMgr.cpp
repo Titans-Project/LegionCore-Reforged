@@ -8382,7 +8382,6 @@ void SpellMgr::LoadSpellCustomAttr()
         if (spellInfo->HasAuraInterruptFlag(AURA_INTERRUPT_FLAG2_UNK3) && spellInfo->HasAura(SPELL_AURA_FEATHER_FALL) && !spellInfo->HasAura(SPELL_AURA_HOVER))
             spellInfo->AuraInterruptFlags[0] |= AURA_INTERRUPT_FLAG_LANDING;
 
-        bool noCombat = false;
         for (uint8 j = 0; j < MAX_SPELL_EFFECTS; ++j)
         {
             // TC_LOG_DEBUG("spells", "SpellMgr::LoadSpellCustomAttr Id %u j %u", spellInfo->Id, j);
@@ -8392,15 +8391,9 @@ void SpellMgr::LoadSpellCustomAttr()
                 //case SPELL_AURA_MOD_POSSESS:
                 //case SPELL_AURA_MOD_CHARM:
                 //case SPELL_AURA_AOE_CHARM:
+                // a crowd control starts combat like any hostile spell, unless its own attributes say it does not (Polymorph, Sap...)
                 case SPELL_AURA_MOD_STUN:
                     spellInfo->AttributesCu[0] |= SPELL_ATTR0_CU_AURA_CC;
-                case SPELL_AURA_MOD_CONFUSE:
-                case SPELL_AURA_MOD_ROOT:
-                case SPELL_AURA_MOD_ROOTED:
-                case SPELL_AURA_MOD_FEAR:
-                case SPELL_AURA_MOD_FEAR_2:
-                case SPELL_AURA_TRANSFORM:
-                    noCombat = true;
                     break;
                 case SPELL_AURA_PERIODIC_HEAL:
                 case SPELL_AURA_PERIODIC_DAMAGE:
@@ -8512,9 +8505,6 @@ void SpellMgr::LoadSpellCustomAttr()
                     break;
             }
         }
-
-        if (noCombat && !(spellInfo->AttributesCu[0] & SPELL_ATTR0_CU_DIRECT_DAMAGE) && !(spellInfo->AttributesCu[0] & SPELL_ATTR0_CU_NO_INITIAL_THREAT))
-            spellInfo->AttributesCu[0] |= SPELL_ATTR0_CU_NO_COMBAT;
 
         if (!spellInfo->_IsPositiveEffect(EFFECT_0, false))
             spellInfo->AttributesCu[0] |= SPELL_ATTR0_CU_NEGATIVE_EFF0;
