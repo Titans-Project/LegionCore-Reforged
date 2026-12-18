@@ -6148,7 +6148,22 @@ bool Player::ResetTalents(bool no_cost)
         }
     }
 
-    RemovePet(nullptr, PET_SAVE_NOT_IN_SLOT, true);
+    // the pet only goes when there are talents to take back: the reset run at each login below level 15 has none,
+    // and sent away for good the pet the player had out when logging out
+    bool hasTalents = false;
+    for (uint8 group = 0; group < MAX_SPECIALIZATIONS && !hasTalents; ++group)
+    {
+        for (auto const& talent : *GetTalentMap(group))
+            if (talent.second != PLAYERSPELL_REMOVED)
+                hasTalents = true;
+
+        for (auto const& talent : *GetPvPTalentMap(group))
+            if (talent.second != PLAYERSPELL_REMOVED)
+                hasTalents = true;
+    }
+
+    if (hasTalents)
+        RemovePet(nullptr, PET_SAVE_NOT_IN_SLOT, true);
 
     for (TalentEntry const* talentInfo : sTalentStore)
         if (talentInfo->ClassID == getClass() && talentInfo->SpellID)
