@@ -411,6 +411,7 @@ class TC_GAME_API AreaTrigger : public WorldObject, public GridObject<AreaTrigge
         void GetCollisionPosition(Position &_dest, float dist, float angle);
 
         void InitSplines();
+        void RePatchAhead();
 
         void DebugVisualizePosition(); // Debug purpose only
         void DebugVisualizePolygon(); // Debug purpose only
@@ -443,6 +444,7 @@ class TC_GAME_API AreaTrigger : public WorldObject, public GridObject<AreaTrigge
         ActionInfoMap _actionInfo;
         uint32 _realEntry;
         bool _reachedDestination;
+        bool _delayedRePatch = false;   // a re-patch held until the client knows the trigger
         int32 _lastSplineIndex;
         uint32 _movementTime;
         uint32 _nextMoveTime;

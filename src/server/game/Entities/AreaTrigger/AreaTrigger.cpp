@@ -623,6 +623,11 @@ void AreaTrigger::Update(uint32 p_time)
 
     UpdateActionCharges(p_time);
     UpdateSplinePosition(p_time);
+    if (_delayedRePatch && _liveTime >= 250)
+    {
+        _delayedRePatch = false;
+        RePatchAhead();
+    }
     UpdateRotation(p_time);
     UpdateScale(p_time);
     UpdateSequence(p_time);
@@ -1177,20 +1182,12 @@ void AreaTrigger::DoAction(Unit* unit, ActionInfo& action)
         }
         case AT_ACTION_TYPE_RE_PATCH: // 16
         {
-            // empty for triggers that do not move, a single point for circles
-            if (_spline.VerticesPoints.size() < 2 || movespline->Finalized())
-                break;
-
-            // the new path starts here and keeps only the points still ahead, the ones behind would send the trigger back
-            G3D::Vector3 const here(GetPositionX(), GetPositionY(), GetPositionZ());
-            std::vector<G3D::Vector3> ahead{ here, here };
-            for (size_t i = std::max(movespline->_currentSplineIdx(), 0) + 1; i < _spline.VerticesPoints.size(); ++i)
-                ahead.push_back(_spline.VerticesPoints[i]);
-            _spline.VerticesPoints = std::move(ahead);
-            _reachedDestination = true;
-            InitSplines();
-			if(atInfo.spellId != 84714) // Fix for mage frozen orb appearing to long
-				SetDuration(_spline.TimeToTarget);
+            // sent with the trigger's creation (a target already within reach), the new path reaches the client before
+            // the trigger and is lost: Frozen Orb would slow down on the server only
+            if (atInfo.spellId == 84714 && _liveTime < 250)
+                _delayedRePatch = true;
+            else
+                RePatchAhead();
             break;
         }
         case AT_ACTION_TYPE_REMOVE_OWNED_AURA: // 17
@@ -1609,6 +1606,48 @@ SpellInfo const* AreaTrigger::GetSpellInfo()
 SpellValue const* AreaTrigger::GetSpellValue()
 {
     return m_spell ? m_spell->m_spellValue : nullptr;
+}
+
+void AreaTrigger::RePatchAhead()
+{
+    // empty for triggers that do not move, a single point for circles
+    if (_spline.VerticesPoints.size() < 2 || movespline->Finalized())
+        return;
+
+    // the new path starts here and keeps only the points still ahead, the ones behind would send the trigger back
+    G3D::Vector3 const here(GetPositionX(), GetPositionY(), GetPositionZ());
+    std::vector<G3D::Vector3> ahead{ here, here };
+    for (size_t i = std::max(movespline->_currentSplineIdx(), 0) + 1; i < _spline.VerticesPoints.size(); ++i)
+        ahead.push_back(_spline.VerticesPoints[i]);
+
+    // Frozen Orb keeps its own duration: the slowed path ends where that duration runs out, the client keeping
+    // the old path when the new one would outlast the orb (hit at once, the whole path was still ahead)
+    if (atInfo.spellId == 84714 && atInfo.RePatchSpeed > 0.0f && GetDuration() > 0)
+    {
+        float budget = atInfo.RePatchSpeed * GetDuration() / IN_MILLISECONDS;
+        for (size_t i = 1; i < ahead.size(); ++i)
+        {
+            G3D::Vector3 const segment = ahead[i] - ahead[i - 1];
+            float const length = segment.length();
+            if (length < budget)
+            {
+                budget -= length;
+                continue;
+            }
+
+            G3D::Vector3 const end = ahead[i - 1] + segment * (budget / length);
+            ahead.resize(i);
+            ahead.push_back(end);
+            ahead.push_back(end);
+            break;
+        }
+    }
+
+    _spline.VerticesPoints = std::move(ahead);
+    _reachedDestination = true;
+    InitSplines();
+    if (atInfo.spellId != 84714) // Fix for mage frozen orb appearing to long
+        SetDuration(_spline.TimeToTarget);
 }
 
 void AreaTrigger::InitSplines()

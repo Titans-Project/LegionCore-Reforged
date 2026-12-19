@@ -2267,7 +2267,9 @@ public:
             {
                 float const nextX = startPos.GetPositionX() + dist * std::cos(angle);
                 float const nextY = startPos.GetPositionY() + dist * std::sin(angle);
-                float const nextGround = map->GetHeight(phases, nextX, nextY, curGround + MAX_STEP_HEIGHT, true, MAX_STEP_HEIGHT * 2.0f);
+                // the model search starts 2 yards above the given height: it must reach a step below the current ground,
+                // or the floor of a building or a platform is never found and the orb stops at once
+                float const nextGround = map->GetHeight(phases, nextX, nextY, curGround + MAX_STEP_HEIGHT, true, 2.0f + MAX_STEP_HEIGHT * 2.0f);
 
                 if (nextGround <= INVALID_HEIGHT || std::fabs(nextGround - curGround) > MAX_STEP_HEIGHT
                     || !map->isInLineOfSight(curX, curY, curGround + MAX_STEP_HEIGHT, nextX, nextY, nextGround + MAX_STEP_HEIGHT, phases, VMAP::ModelIgnoreFlags::Nothing))
