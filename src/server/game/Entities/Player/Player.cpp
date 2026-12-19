@@ -31125,8 +31125,9 @@ void Player::LearnDefaultSkills()
         LearnDefaultSkill(rcInfo);
     }
 
-    // is this really needed?
-    if (getRace() == RACE_WORGEN && GetMapId() != 654)
+    // The worgen racials are not stored: they are handed out here at every login. Inside Gilneas (654) only once
+    // 14222 "Last Stand" is rewarded, else a worgen who comes back and relogs there loses Two Forms and Darkflight.
+    if (getRace() == RACE_WORGEN && (GetMapId() != 654 || GetQuestRewardStatus(14222)))
     {
         learnSpell(68975, true);
         learnSpell(68976, true);
