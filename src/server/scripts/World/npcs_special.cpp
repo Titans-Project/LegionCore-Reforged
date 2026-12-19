@@ -3531,8 +3531,54 @@ class npc_wild_imp : public CreatureScript
                         AttackStart(me->GetOwner()->getVictim());
             }
 
+            // Each imp takes its own place around the warlock: they all kept the default one, on his left, one on another.
+            void IsSummonedBy(Unit* summoner) override
+            {
+                if (!summoner)
+                    return;
+
+                uint32 others = 0;
+                std::list<Creature*> imps;
+                me->GetCreatureListWithEntryInGrid(imps, me->GetEntry(), 50.0f);
+                for (Creature* imp : imps)
+                    if (imp != me && imp->IsAlive() && (imp->GetOwnerGUID() == summoner->GetGUID()
+                        || (imp->ToTempSummon() && imp->ToTempSummon()->GetSummonerGUID() == summoner->GetGUID())))
+                        ++others;
+
+                // five places from his left round his back to his right, then a wider ring between them
+                uint32 const ring = others / 5;
+                me->SetFollowAngle(float(M_PI / 2) + float(others % 5) * float(M_PI / 4) + float(ring % 2) * float(M_PI / 8));
+                me->SetFollowDistance(3.0f + float(ring) * 1.5f);
+                if (me->GetMotionMaster()->GetCurrentMovementGeneratorType() == FOLLOW_MOTION_TYPE)
+                    me->GetMotionMaster()->MoveFollow(summoner, me->GetFollowDistance(), me->GetFollowAngle());
+            }
+
+            // Hand of Gul'dan: the imp, just summoned by the warlock, bursts out of the impact and leaps to its place
+            void SetGUID(ObjectGuid const& guid, int32 id) override
+            {
+                if (id != 1 || burst)
+                    return;
+                burst = true;
+
+                Unit* owner = me->GetOwner() ? me->GetOwner() : (me->ToTempSummon() ? me->ToTempSummon()->GetSummoner() : nullptr);
+                Unit* target = ObjectAccessor::GetUnit(*me, guid);
+                if (!owner || !target)
+                    return;
+
+                Position const impact = target->GetNearPosition(frand(0.5f, 2.0f), frand(0.0f, float(2 * M_PI)));
+                me->NearTeleportTo(impact.GetPositionX(), impact.GetPositionY(), impact.GetPositionZ(), me->GetAngle(owner));
+                Position const place = owner->GetNearPosition(me->GetFollowDistance(), me->GetFollowAngle());
+                me->GetMotionMaster()->MoveJump(place, std::max(10.0f, me->GetExactDist2d(&place) * 1.2f), 10.0f);
+            }
+
+            bool burst = false;   // already out of the impact, or summoned some other way: not sent back to it
+            uint32 age = 0;
+
             void UpdateAI(uint32 diff) override
             {
+                if (!burst && (age += diff) > 1000)
+                    burst = true;
+
 				if (sWorld->getBoolConfig(CONFIG_PLAYER_CONTROL_GUARDIAN_PETS))
 				{
 					if (me->GetReactState() != REACT_HELPER)

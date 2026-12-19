@@ -1360,7 +1360,13 @@ class spell_warl_hand_of_guldan : public SpellScript
                     caster->CastSpell(caster, 257926, true);
                 }
                 caster->CastCustomSpell(target, 86040, &bp, nullptr, nullptr, true);
-                caster->CastCustomSpell(caster, 104317, &bp, nullptr, nullptr, true); // Wild Imps spawn near caster, not at target
+                caster->CastCustomSpell(caster, 104317, &bp, nullptr, nullptr, true); // only summons around the warlock himself
+                // the new imps burst out of the impact and leap to their places by the warlock (npc_wild_imp)
+                std::list<Creature*> imps;
+                caster->GetCreatureListWithEntryInGrid(imps, 55659, 50.0f);
+                for (Creature* imp : imps)
+                    if (imp->IsAIEnabled && imp->ToTempSummon() && imp->ToTempSummon()->GetSummonerGUID() == caster->GetGUID())
+                        imp->AI()->SetGUID(target->GetGUID(), 1);
             }
         }
     }
