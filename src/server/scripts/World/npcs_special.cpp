@@ -3653,6 +3653,21 @@ class npc_ring_of_frost : public CreatureScript
                 me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NON_ATTACKABLE);
                 me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
             }
+
+            // The ring stays where it was cast: as a summon it would follow the mage, and the freeze is cast from it.
+            void IsSummonedBy(Unit* /*summoner*/) override
+            {
+                me->StopMoving();
+                me->GetMotionMaster()->Clear();
+                me->GetMotionMaster()->MoveIdle();
+                me->SetControlled(true, UNIT_STATE_ROOT);
+            }
+
+            void UpdateAI(uint32 /*diff*/) override
+            {
+                if (!me->HasUnitState(UNIT_STATE_ROOT))
+                    IsSummonedBy(nullptr);
+            }
         };
 
         CreatureAI* GetAI(Creature* pCreature) const override

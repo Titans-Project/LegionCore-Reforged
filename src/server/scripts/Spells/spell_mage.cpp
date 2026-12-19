@@ -126,6 +126,7 @@ enum MageSpells
     SPELL_MAGE_RING_OF_FROST_FREEZE              = 82691,
     SPELL_MAGE_RING_OF_FROST_IMMUNE              = 91264,
     SPELL_MAGE_RING_OF_FROST                     = 113724,
+    NPC_MAGE_RING_OF_FROST                       = 44199,
     SPELL_MAGE_FIRE_MAGE_PASSIVE                 = 137019,
     SPELL_MAGE_FIRE_ON                           = 205029,
     SPELL_MAGE_FIRESTARTER                       = 205026,
@@ -885,6 +886,32 @@ class spell_mage_icicle : public AuraScript
     void Register() override
     {
         OnEffectPeriodic += AuraEffectPeriodicFn(spell_mage_icicle::OnTick, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
+    }
+};
+
+// 136511 - Ring of Frost: the aura sits on the mage, the freeze is cast from the ring the mage summoned.
+class spell_mage_ring_of_frost : public AuraScript
+{
+    PrepareAuraScript(spell_mage_ring_of_frost);
+
+    void OnTick(AuraEffect const* aurEff)
+    {
+        PreventDefaultAction();
+
+        Unit* caster = GetCaster();
+        if (!caster)
+            return;
+
+        std::list<Creature*> rings;
+        caster->GetCreatureListWithEntryInGrid(rings, NPC_MAGE_RING_OF_FROST, 100.0f);
+        for (Creature* ring : rings)
+            if (ring->IsAlive() && ring->ToTempSummon() && ring->ToTempSummon()->GetSummonerGUID() == caster->GetGUID())
+                caster->CastSpell(ring->GetPositionX(), ring->GetPositionY(), ring->GetPositionZ(), SPELL_MAGE_RING_OF_FROST_FREEZE, true, nullptr, aurEff);
+    }
+
+    void Register() override
+    {
+        OnEffectPeriodic += AuraEffectPeriodicFn(spell_mage_ring_of_frost::OnTick, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
     }
 };
 
@@ -2333,6 +2360,7 @@ void AddSC_mage_spell_scripts()
     RegisterAuraScript(spell_mage_arcane_familiar);
     RegisterAuraScript(spell_mage_mastery_icicles); 
     RegisterAuraScript(spell_mage_icicle);
+    RegisterAuraScript(spell_mage_ring_of_frost);
     RegisterAuraScript(spell_mage_time_and_space);
     RegisterAuraScript(spell_mage_immolation);
     RegisterAuraScript(spell_mage_highblades_will);
