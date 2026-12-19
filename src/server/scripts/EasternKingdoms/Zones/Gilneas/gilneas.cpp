@@ -2439,7 +2439,8 @@ public:
                     }
                     break;
                 case 12:
-                    player->ExitVehicle();
+                    if (player)
+                        player->ExitVehicle();
                     break;
             }
         }
@@ -3435,9 +3436,6 @@ struct npc_drowning_watchman : public ScriptedAI
         if (_carriedMs >= 2000 && !carrier->IsInWater())
         {
             _saved = true;
-            // trace for the 14395 report "1/4, then the quest completed at once" (2026-11-15)
-            TC_LOG_ERROR("scripts", "Gasping for Breath: watchman %s credits %s (carried %u ms)",
-                me->GetGUID().ToString().c_str(), carrier->GetGUID().ToString().c_str(), _carriedMs);
             carrier->KilledMonsterCredit(NPC_DROWNING_WATCHMAN_CREDIT);
             Talk(uint8(urand(SAY_WATCHMAN_SAVED_FIRST, SAY_WATCHMAN_SAVED_LAST)), carrier->GetGUID());
             me->ExitVehicle();
@@ -3822,6 +3820,8 @@ struct npc_stout_mountain_horse : public ScriptedAI
 
         if (!apply)
         {
+            // off the horse, at the end or halfway: the player moves on his own again
+            who->ToPlayer()->SetClientControl(who, true);
             if (!_arrived)
                 me->DespawnOrUnsummon(1000);
             return;
@@ -3833,16 +3833,20 @@ struct npc_stout_mountain_horse : public ScriptedAI
         _started = true;
         who->ToPlayer()->SetClientControl(me, false);
         _pathId = me->GetDistance2d(LordHewellPos.GetPositionX(), LordHewellPos.GetPositionY()) < 60.0f ? PATH_HEWELL_TO_LIVERY : PATH_DUSKHAVEN_TO_MANOR;
-        _path = sSmartWaypointMgr->GetPath(_pathId);
-        if (!_path || _path->empty())
+        // a copy: reloading the waypoints frees the path while the ride goes on
+        _points.clear();
+        if (WPPath* path = sSmartWaypointMgr->GetPath(_pathId))
+            for (auto const& node : *path)
+                if (node.second)
+                    _points[node.first] = Position(node.second->x, node.second->y, node.second->z);
+
+        if (_points.empty())
         {
             Finish();
             return;
         }
 
-        _lastPoint = 0;
-        for (auto const& node : *_path)
-            _lastPoint = std::max(_lastPoint, node.first);
+        _lastPoint = _points.rbegin()->first;
 
         _point = 1;
         me->SetWalk(false);
@@ -3852,8 +3856,8 @@ struct npc_stout_mountain_horse : public ScriptedAI
     void MoveNext()
     {
         _legMs = 0;
-        auto itr = _path->find(_point);
-        if (itr == _path->end())
+        auto itr = _points.find(_point);
+        if (itr == _points.end())
         {
             if (++_point > _lastPoint)
                 Finish();
@@ -3862,8 +3866,8 @@ struct npc_stout_mountain_horse : public ScriptedAI
             return;
         }
 
-        WayPoint const* wp = itr->second;
-        me->GetMotionMaster()->MovePoint(POINT_RIDE_BASE + _point, wp->x, wp->y, wp->z, false);
+        Position const& wp = itr->second;
+        me->GetMotionMaster()->MovePoint(POINT_RIDE_BASE + _point, wp.GetPositionX(), wp.GetPositionY(), wp.GetPositionZ(), false);
     }
 
     void MovementInform(uint32 type, uint32 pointId) override
@@ -3904,7 +3908,7 @@ struct npc_stout_mountain_horse : public ScriptedAI
         _scheduler.Update(diff);
 
         // Stall guard: a leg that does not finish in 20 s is re-issued (blocked spline or lost inform).
-        if (_started && !_arrived && _path)
+        if (_started && !_arrived && !_points.empty())
         {
             _legMs += diff;
             if (_legMs >= 20000)
@@ -3914,7 +3918,7 @@ struct npc_stout_mountain_horse : public ScriptedAI
 
 private:
     TaskScheduler _scheduler;
-    WPPath* _path = nullptr;
+    std::map<uint32, Position> _points;
     uint32 _pathId = 0;
     uint32 _point = 0;
     uint32 _lastPoint = 0;
@@ -4475,8 +4479,6 @@ struct npc_prince_liam_greymane_gilneas : public ScriptedAI
         _finale = true;
         _marching = false;
         // Diagnostic for "Genn yelled LIAM NO before the finale": where and when the finale really starts.
-        TC_LOG_ERROR("scripts", "Gilneas 24904: finale started, Liam %s checkpoint %u at (%.1f, %.1f), %u s after the march",
-            me->GetGUID().ToString().c_str(), uint32(_checkpoint), me->GetPositionX(), me->GetPositionY(), _battleMs / 1000);
         me->CombatStop(true);
         me->SetReactState(REACT_PASSIVE);
 
@@ -5563,6 +5565,8 @@ struct npc_hippogryph : public ScriptedAI
 
         if (!apply)
         {
+            // off the mount, at the end or halfway: the player moves on his own again
+            who->ToPlayer()->SetClientControl(who, true);
             if (!_landed)
                 me->DespawnOrUnsummon(1000);
             return;
@@ -6131,6 +6135,8 @@ struct npc_wyvern_endgame : public ScriptedAI
 
         if (!apply)
         {
+            // off the mount, at the end or halfway: the player moves on his own again
+            who->ToPlayer()->SetClientControl(who, true);
             if (!_arrived)
                 me->DespawnOrUnsummon(2000);
             return;
