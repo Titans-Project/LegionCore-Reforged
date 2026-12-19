@@ -1,3 +1,4 @@
+// Portions Copyright (C) 2026 DjusikW <https://github.com/DjusikW>
 /*
  * Copyright (C) 2011-2013 Project SkyFire <http://www.projectskyfire.org/>
  *
@@ -181,6 +182,7 @@ Waypoint N_WAYPOINT_LOC[1]=
 #define AI_MIN_HP                                     85
 #define Event_Time                                    118500
 #define WORGEN_EVENT_SPAWNTIME                        20000 // Default Despawn Timer
+#define MAX_ALIVE_ROOF_WORGEN                         4     // By the Skin of His Teeth: no new wave above this
 #define NW_ROOF_SPAWN_LOC_1                           -1618.86f, 1505.68f, 70.24f, 3.91f
 #define NW_ROOF_SPAWN_LOC_2                           -1611.40f, 1498.49f, 69.82f, 3.79f
 #define SW_ROOF_SPAWN_LOC_1                           -1732.81f, 1526.34f, 55.39f, 0.01f
