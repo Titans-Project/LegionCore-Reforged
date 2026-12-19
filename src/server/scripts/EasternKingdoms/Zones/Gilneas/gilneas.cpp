@@ -37,50 +37,47 @@ public:
     {
         npc_prince_liam_greymane_phase1AI(Creature* creature) : ScriptedAI(creature) {}
 
-        uint32 tSay; //Time left for say
-        uint32 cSay; //Current Say
+        uint32 tSay = 0;    // time left before the next line, 0 when no speech is running
+        uint8 cSay = 0;     // next line
+        GuidSet heard;      // players who already heard the speech: it is not given to them again
 
-        //Evade or Respawn
         void Reset() override
         {
-            tSay = DELAY_SAY_PRINCE_LIAM_GREYMANE; //Reset timer
-            cSay = 1; //Start from 1
+            tSay = 0;
+            cSay = 0;
         }
 
-        //Timed events
+        void MoveInLineOfSight(Unit* who) override
+        {
+            ScriptedAI::MoveInLineOfSight(who);
+
+            if (tSay || !who || who->GetTypeId() != TYPEID_PLAYER || heard.count(who->GetGUID()) || !me->IsWithinDistInMap(who, 30.0f))
+                return;
+
+            std::list<Player*> players;
+            me->GetPlayerListInGrid(players, 30.0f);
+            for (Player* player : players)
+                heard.insert(player->GetGUID());
+            heard.insert(who->GetGUID());
+
+            cSay = 0;
+            tSay = 1;
+        }
+
         void UpdateAI(uint32 diff) override
         {
-            //Out of combat
-            if (!me->getVictim())
-            {
-                //Timed say
-                if (tSay <= diff)
-                {
-                    switch (cSay)
-                    {
-                        default:
-                        case 1:
-                            Talk(SAY_PRINCE_LIAM_GREYMANE_1);
-                            cSay++;
-                            break;
-                        case 2:
-                            Talk(SAY_PRINCE_LIAM_GREYMANE_2);
-                            cSay++;
-                            break;
-                        case 3:
-                            Talk(SAY_PRINCE_LIAM_GREYMANE_3);
-                            cSay = 1; //Reset to 1
-                            break;
-                    }
+            if (me->getVictim() || !tSay)
+                return;
 
-                    tSay = DELAY_SAY_PRINCE_LIAM_GREYMANE; //Reset the timer
-                }
-                else
-                {
-                    tSay -= diff;
-                }
+            if (tSay > diff)
+            {
+                tSay -= diff;
                 return;
             }
+
+            static uint8 const lines[] = { SAY_PRINCE_LIAM_GREYMANE_1, SAY_PRINCE_LIAM_GREYMANE_2, SAY_PRINCE_LIAM_GREYMANE_3 };
+            Talk(lines[cSay]);
+            tSay = ++cSay < 3 ? uint32(DELAY_SAY_PRINCE_LIAM_GREYMANE) : 0;
         }
     };
 };
@@ -154,6 +151,12 @@ public:
         void Reset() override
         {
             tSeek      = urand(1000, 2000);
+            me->SetUInt32Value(UNIT_FIELD_EMOTE_STATE, EMOTE_STATE_READY1H);   // on guard at his post
+        }
+
+        void JustReachedHome() override
+        {
+            me->SetUInt32Value(UNIT_FIELD_EMOTE_STATE, EMOTE_STATE_READY1H);
         }
 
         void DamageTaken(Unit* who, uint32& damage, DamageEffectType /*dmgType*/) override
@@ -179,10 +182,21 @@ public:
         {
             if (tSeek <= diff)
             {
-                if ((me->IsAlive()) && (!me->isInCombat() && (me->GetDistance2d(me->GetHomePosition().GetPositionX(), me->GetHomePosition().GetPositionY()) <= 1.0f)))
-                    if (Creature* enemy = me->FindNearestCreature(NPC_RAMPAGING_WORGEN_1, 16.0f, true))
-                        me->AI()->AttackStart(enemy);
                 tSeek = urand(1000, 2000); //optimize cpu load, seeking only sometime between 1 and 2 seconds
+
+                Position const& home = me->GetHomePosition();
+                if (me->IsAlive() && !me->isInCombat() && !me->IsInEvadeMode())
+                {
+                    // The fights stay at the guard's post: once his worgen is dead he takes on the next one near
+                    // the post, or walks back to it.
+                    if (Creature* enemy = FindWorgenNear(home))
+                        AttackStart(enemy);
+                    else if (me->GetDistance(home) > 2.0f && me->GetMotionMaster()->GetCurrentMovementGeneratorType() != HOME_MOTION_TYPE)
+                        me->GetMotionMaster()->MoveTargetedHome();
+                }
+                else if (Unit* victim = me->getVictim())
+                    if (!victim->IsPlayer() && !victim->isPet() && me->GetDistance(home) > 25.0f)
+                        EnterEvadeMode();   // a worgen led him away from his post
             }
             else
                 tSeek -= diff;
@@ -191,6 +205,33 @@ public:
                 return;
             else
                 DoMeleeAttackIfReady();
+        }
+
+        Creature* FindWorgenNear(Position const& home)
+        {
+            std::list<Creature*> worgens;
+            me->GetCreatureListWithEntryInGrid(worgens, NPC_RAMPAGING_WORGEN_1, 35.0f);
+
+            Creature* nearest = nullptr;
+            float nearestDist = 16.0f;
+            for (Creature* worgen : worgens)
+            {
+                if (!worgen->IsAlive() || !me->IsValidAttackTarget(worgen))
+                    continue;
+
+                // worgen at work and wandering worgen are scenery: only the worgen of the posts are fought
+                CreatureAddon const* addon = worgen->GetCreatureAddon();
+                if ((addon && addon->emote) || worgen->GetDefaultMovementType() == RANDOM_MOTION_TYPE)
+                    continue;
+
+                float const dist = worgen->GetDistance(home);
+                if (dist < nearestDist)
+                {
+                    nearestDist = dist;
+                    nearest = worgen;
+                }
+            }
+            return nearest;
         }
     };
 };
@@ -324,6 +365,8 @@ public:
 ## npc_rampaging_worgen
 ######*/
 
+static constexpr uint32 ITEM_GILNEAS_POTION = 2198;   // potion held by the worgen alchemist
+
 class npc_rampaging_worgen : public CreatureScript
 {
 public:
@@ -342,10 +385,22 @@ public:
         uint32 dmgCount;
         uint32 tAnimate;
         uint32 tSound;
+        uint32 tSeek = 0;
+        uint32 tIdle = 0;        // next wander leg or next potion
+        uint32 workEmote = 0;    // a worgen at work (creature_addon emote): part of the scenery, not of the fights
+        bool showingPotion = false;
         bool playSound;
 
         void Reset() override
         {
+            CreatureAddon const* addon = me->GetCreatureAddon();
+            workEmote = addon ? addon->emote : 0;
+            // a worgen at work keeps at it: the guards leave it alone and it leaves them alone, players can still fight it
+            if (workEmote)
+                me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_NPC);
+            showingPotion = false;
+            tIdle = urand(2000, 6000);
+            tSeek = urand(1000, 2000);
             tEnrage = 0;
             dmgCount = 0;
             tAnimate = DELAY_ANIMATE;
@@ -404,10 +459,118 @@ public:
             }
         }
         
+        bool IsWanderer() const { return me->GetDefaultMovementType() == RANDOM_MOTION_TYPE && me->GetRespawnRadius() > 0.0f; }
+
+        void JustReachedHome() override
+        {
+            if (workEmote)
+                me->SetUInt32Value(UNIT_FIELD_EMOTE_STATE, workEmote);
+        }
+
+        // A short smooth loop around its spawn point instead of the random generator's sharp back-and-forth legs.
+        void Wander()
+        {
+            if (me->GetMotionMaster()->GetCurrentMovementGeneratorType() == RANDOM_MOTION_TYPE)
+                me->GetMotionMaster()->MoveIdle();
+
+            Position const& home = me->GetHomePosition();
+            float const radius = std::min(me->GetRespawnRadius(), 6.0f);
+            float angle = me->GetAngle(&home) + float(M_PI) + frand(-1.0f, 1.0f);
+            float const turn = urand(0, 1) ? 1.0f : -1.0f;
+
+            Movement::PointsArray path;
+            path.emplace_back(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ());
+            for (uint8 i = 0; i < 4; ++i)
+            {
+                angle += turn * frand(0.7f, 1.3f);
+                float const dist = frand(radius * 0.4f, radius);
+                float x = home.GetPositionX() + std::cos(angle) * dist;
+                float y = home.GetPositionY() + std::sin(angle) * dist;
+                float z = home.GetPositionZ();
+                me->UpdateGroundPositionZ(x, y, z);
+                G3D::Vector3 const& last = path.back();
+                if (std::fabs(z - last.z) > 2.0f || !me->GetMap()->isInLineOfSight(last.x, last.y, last.z + 1.5f, x, y, z + 1.5f, me->GetPhases(), VMAP::ModelIgnoreFlags::Nothing))
+                    continue;   // a wall, a crate or a step between the two points
+                path.emplace_back(x, y, z);
+            }
+
+            if (path.size() < 3)
+            {
+                tIdle = urand(2000, 4000);
+                return;
+            }
+
+            Movement::MoveSplineInit init(*me);
+            init.MovebyPath(path);
+            init.SetSmooth();
+            init.SetWalk(true);
+            tIdle = std::max<int32>(init.Launch(), 1000) + urand(1000, 5000);
+        }
+
+        // The alchemist takes a potion out from time to time and puts it back.
+        void UpdateWork(uint32 diff)
+        {
+            if (workEmote != EMOTE_STATE_USESTANDING)
+                return;
+
+            if (tIdle > diff)
+            {
+                tIdle -= diff;
+                return;
+            }
+
+            if (!showingPotion)
+            {
+                me->SetUInt32Value(UNIT_FIELD_EMOTE_STATE, 0);
+                me->SetVirtualItem(0, ITEM_GILNEAS_POTION);
+                me->HandleEmoteCommand(EMOTE_ONESHOT_USE_STANDING);
+                showingPotion = true;
+                tIdle = 4000;
+            }
+            else
+            {
+                me->SetVirtualItem(0, 0);
+                me->SetUInt32Value(UNIT_FIELD_EMOTE_STATE, workEmote);
+                showingPotion = false;
+                tIdle = urand(15000, 30000);
+            }
+        }
+
         void UpdateAI(uint32 diff) override
         {
             if (!UpdateVictim())
+            {
+                if (!me->IsAlive() || me->IsInEvadeMode())
+                    return;
+
+                if (workEmote)
+                {
+                    UpdateWork(diff);
+                    return;
+                }
+
+                if (IsWanderer())
+                {
+                    if (tIdle <= diff)
+                        Wander();
+                    else
+                        tIdle -= diff;
+                    return;
+                }
+
+                // A worgen of a post (respawned, or its player gone) goes for the nearest guard, so the city
+                // stays at war around the posts.
+                if (tSeek <= diff)
+                {
+                    tSeek = urand(1000, 2000);
+                    if (Creature* guard = me->FindNearestCreature(NPC_GILNEAS_CITY_GUARD, 12.0f, true))
+                        if (me->IsValidAttackTarget(guard))
+                            AttackStart(guard);
+                }
+                else
+                    tSeek -= diff;
                 return;
+            }
 
             if (tEnrage <= diff)
             {
@@ -3011,6 +3174,34 @@ public:
             me->SetCanFly(true);
             me->SetDisableGravity(true);
             Move = true;
+
+            // One smooth climb away from the player who scared it, bending a little at each point, instead of
+            // short random hops that made the crow rise in steps.
+            float angle = me->GetOrientation();
+            if (Player* player = me->SelectNearestPlayer(15.0f))
+                angle = player->GetAngle(me);
+            angle += frand(-0.6f, 0.6f);
+
+            float x = me->GetPositionX(), y = me->GetPositionY(), z = me->GetPositionZ();
+            Movement::PointsArray path;
+            path.emplace_back(x, y, z);
+            for (uint8 i = 1; i <= 6; ++i)
+            {
+                angle += frand(-0.35f, 0.35f);
+                float const step = 4.0f + i * 1.5f;
+                x += std::cos(angle) * step;
+                y += std::sin(angle) * step;
+                z += 2.0f + i * 0.8f;
+                path.emplace_back(x, y, z);
+            }
+
+            Movement::MoveSplineInit init(*me);
+            init.MovebyPath(path);
+            init.SetSmooth();
+            init.SetFly();
+            init.SetUncompressed();
+            init.SetVelocity(9.0f);
+            tSpawn = std::max<int32>(init.Launch(), 500);
         }
 
         void UpdateAI(uint32 diff) override
@@ -3022,27 +3213,24 @@ public:
                 {
                     if (me->SelectNearestPlayer(8.0f))
                         TakeOff();
-                    tSpawn = 500;
+                    else
+                        tSpawn = 500;
                 }
                 else
                     tSpawn -= diff;
                 return;
             }
 
+            // out of sight at the end of the climb: back on its perch at respawn
             if (tSpawn <= diff)
-            {
-                me->GetMotionMaster()->MovePoint(0, (me->GetPositionX() + irand(-15, 15)), (me->GetPositionY() + irand(-15, 15)), (me->GetPositionZ() + irand(5, 15)), false);
-                tSpawn = urand (500, 1000);
-            }
-            else
-                tSpawn -= diff;
-
-            if ((me->GetPositionZ() - me->GetCreatureData()->posZ) >= 20.0f)
             {
                 me->DisappearAndDie();
                 me->RemoveCorpse(true);
                 Move = false;
+                tSpawn = 0;
             }
+            else
+                tSpawn -= diff;
         }
     };
 };
