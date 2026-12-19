@@ -222,14 +222,23 @@ void PetAI::UpdateAI(uint32 diff)
 
                 if (spellInfo->IsSelfTargets())
                 {
+                    // A buff the pet casts on itself, only when it does not have it yet and, for an out of combat
+                    // spell, out of combat: Lesser Invisibility was cast again every second.
                     if (m_timeCheckSelf >= 1000) // Stop spamm
                     {
-                        TriggerCastData triggerData;
-                        targetSpellStore.push_back(std::make_pair(me, new Spell(me, spellInfo, triggerData)));
                         m_timeCheckSelf = 0;
-                        break;
+                        if (!me->HasAura(spellInfo->Id) && (spellInfo->CanBeUsedInCombat() || !me->isInCombat()))
+                        {
+                            TriggerCastData triggerData;
+                            targetSpellStore.push_back(std::make_pair(me, new Spell(me, spellInfo, triggerData)));
+                            break;
+                        }
                     }
-                    m_timeCheckSelf += diff;
+                    else
+                        m_timeCheckSelf += diff;
+
+                    // not through the enemy and friendly checks below: they cast it again for the owner
+                    continue;
                 }
 
                 TriggerCastData triggerData;
