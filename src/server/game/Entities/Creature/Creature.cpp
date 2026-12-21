@@ -1979,7 +1979,11 @@ void Creature::SelectLevel(const CreatureTemplate* cInfo)
     }
     else
     {
-        uint8 level = minlevel == maxlevel ? minlevel : urand(minlevel, maxlevel);
+        // A respawn reuses the same object and guid, and the client takes a higher level on a unit it still knows for a
+        // level up, with its animation: a creature that already has a level in its range keeps it.
+        uint8 level = getLevel();
+        if (level < minlevel || level > maxlevel)
+            level = minlevel == maxlevel ? minlevel : urand(minlevel, maxlevel);
 
         if (GetMap()->GetId() == AshranMapId)
         {
