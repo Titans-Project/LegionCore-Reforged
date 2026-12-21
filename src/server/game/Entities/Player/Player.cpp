@@ -31110,6 +31110,10 @@ void Player::UpdateSkillsForLevel()
     }
 }
 
+// Worgen in Gilneas: Two Forms is the reward of Neither Human Nor Beast (72829 -> 72857)
+static constexpr uint32 SPELL_TWO_FORMS = 68996;
+static constexpr uint32 QUEST_NEITHER_HUMAN_NOR_BEAST = 24593;
+
 void Player::LearnDefaultSkills()
 {
     PlayerInfo const* info = sObjectMgr->GetPlayerInfo(getRace(), getClass());
@@ -31133,7 +31137,8 @@ void Player::LearnDefaultSkills()
         learnSpell(68976, true);
         learnSpell(68978, true);
         learnSpell(68992, true);
-        learnSpell(68996, true);
+        if (GetMapId() != 654 || GetQuestRewardStatus(QUEST_NEITHER_HUMAN_NOR_BEAST))
+            learnSpell(SPELL_TWO_FORMS, true);
         learnSpell(94293, true);
     }
 }
@@ -31333,6 +31338,10 @@ void Player::learnSkillRewardedSpells(uint32 skillId, uint32 skillValue)
             continue;
 
         if (HasSpell(spellInfo->Id))
+            continue;
+
+        // In Gilneas a worgen learns Two Forms from Neither Human Nor Beast, not on reaching its level
+        if (spellInfo->Id == SPELL_TWO_FORMS && GetMapId() == 654 && !GetQuestRewardStatus(QUEST_NEITHER_HUMAN_NOR_BEAST))
             continue;
 
         if (ability->AcquireMethod != SKILL_LINE_ABILITY_LEARNED_ON_SKILL_VALUE && ability->AcquireMethod != SKILL_LINE_ABILITY_LEARNED_ON_SKILL_LEARN && ability->AcquireMethod != SKILL_LINE_ABILITY_NOT_AUTO_LEARN)
