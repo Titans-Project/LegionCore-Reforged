@@ -29,6 +29,14 @@ enum CreatureIds
     NPC_DARIUS_CROWLEY                                = 35230,
     NPC_NORTHGATE_REBEL_1                             = 36057, // phase 8 outside cathedral
     NPC_NORTHGATE_REBEL_2                             = 41015, // phase 1024 inside cathedral
+    NPC_FRENZIED_STALKER                              = 35627, // phase 1024 around the cathedral, real fight with the rebels
+    NPC_LORD_GODFREY_STOCKS                           = 36330,
+    NPC_KRENNAN_ARANAS_STOCKS                         = 36331,
+    QUEST_LAST_CHANCE_AT_HUMANITY                     = 14375,
+    SPELL_STOCKS_STUN                                 = 68631, // Curse of the Worgen: held in the Duskhaven stocks
+    SPELL_STOCKS_POSE                                 = 69196, // stocks pose (worgen form only)
+    SPELL_WORGEN_ALTERED_FORM                         = 97709,
+    QUEST_LAST_STAND                                  = 14222,
     NPC_BLOODFANG_STALKER_C1                          = 35229, // Main spawns
     NPC_BLOODFANG_STALKER_C2                          = 51277,
     NPC_BLOODFANG_STALKER_CREDIT                      = 35582,
@@ -69,7 +77,7 @@ enum QuestIds
 enum SpellIds
 {
     SPELL_ENRAGE                                       = 8599,
-    SPELL_FROSTBOLT_VISUAL_ONLY                        = 74277, // Dummy spell, visual only
+    SPELL_FROSTBOLT                                    = 11538,
     SPELL_SUMMON_CROWLEY                               = 67004,
     SPELL_RIDE_HORSE                                   = 43671,
     SPELL_THROW_TORCH                                  = 67063,
@@ -108,7 +116,8 @@ enum NpcTextIds
     SAY_GREYMANE_HORSE                                 = 0,
     SAY_CROWLEY_HORSE_1                                = 0,    // Let''s round up as many of them as we can.  Every worgen chasing us is one less worgen chasing the survivors!
     SAY_CROWLEY_HORSE_2                                = 1,    // You'll never catch us, you blasted mongrels! || Come and get us, you motherless beasts! || Over here, you flea bags!
-    SAY_JOSIAH_AVERY_P2                                = 1,
+    SAY_JOSIAH_AVERY_HANDS                             = 0, // My hands... don't look at my hands!!
+    SAY_JOSIAH_AVERY_TRANSFORM                         = 1, // I can't fight it!
     SAY_JOSAIH_AVERY_P4                                = 1,
     SAY_JOSAIH_AVERY_TRIGGER                           = 1,
     SAY_LORNA_CROWLEY_P4                               = 0,

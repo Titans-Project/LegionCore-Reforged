@@ -17,6 +17,7 @@
 #include "MoveSplineInit.h"
 #include "SmartScriptMgr.h"
 #include "TaskScheduler.h"
+#include "QuestData.h"
 
 //Phase 1
 /*######
@@ -359,6 +360,38 @@ public:
         }
         return true;
     }
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_gwen_armstead_p2AI(creature);
+    }
+
+    // Reassures the townsfolk gathered at the Military District from time to time.
+    struct npc_gwen_armstead_p2AI : public ScriptedAI
+    {
+        npc_gwen_armstead_p2AI(Creature* creature) : ScriptedAI(creature) {}
+
+        uint32 tTalk = urand(10000, 30000);
+
+        void UpdateAI(uint32 diff) override
+        {
+            if (UpdateVictim())
+            {
+                DoMeleeAttackIfReady();
+                return;
+            }
+
+            if (tTalk > diff)
+            {
+                tTalk -= diff;
+                return;
+            }
+
+            tTalk = urand(45000, 90000);
+            if (me->FindNearestPlayer(30.0f))
+                Talk(0);
+        }
+    };
 };
 
 /*######
@@ -431,9 +464,12 @@ public:
                 me->AI()->AttackStart(pWho);
                 dmgCount = 0;
             }
-            else
+            else if (!IsRealFight())
                 uiDamage = 0;
         }
+
+        // The Frenzied Stalkers and the Northgate Rebels at the cathedral (Last Stand) really fight: both sides take damage.
+        bool IsRealFight() const { return me->GetEntry() == NPC_FRENZIED_STALKER; }
 
         void SpellHit(Unit* source, SpellInfo const* spell) override
         {
@@ -558,17 +594,38 @@ public:
                     return;
                 }
 
-                // A worgen of a post (respawned, or its player gone) goes for the nearest guard, so the city
-                // stays at war around the posts.
+                // A worgen of a post (respawned, or its player gone) goes for the nearest guard, or for Sergeant
+                // Cleese at the Military District, so the city stays at war around the posts.
                 if (tSeek <= diff)
                 {
                     tSeek = urand(1000, 2000);
-                    if (Creature* guard = me->FindNearestCreature(NPC_GILNEAS_CITY_GUARD, 12.0f, true))
-                        if (me->IsValidAttackTarget(guard))
-                            AttackStart(guard);
+                    Creature* target = nullptr;
+                    for (uint32 entry : { NPC_GILNEAS_CITY_GUARD, NPC_SERGEANT_CLEESE })
+                        if (Creature* defender = me->FindNearestCreature(entry, 12.0f, true))
+                            if (me->IsValidAttackTarget(defender) && (!target || me->GetDistance(defender) < me->GetDistance(target)))
+                                target = defender;
+                    if (target)
+                        AttackStart(target);
                 }
                 else
                     tSeek -= diff;
+                return;
+            }
+
+            // Against the city's defenders the fight is staged: the worgen keeps all its health.
+            Unit* victim = me->getVictim();
+            if (!IsRealFight() && !victim->IsPlayer() && !victim->isPet() && me->GetHealth() < me->GetMaxHealth())
+                me->SetFullHealth();
+
+            // Myriam Spellwaker's frostbolts never draw a worgen off Sergeant Cleese.
+            if (me->getVictim()->GetEntry() == NPC_MYRIAM_SPELLWALKER)
+            {
+                Unit* myriam = me->getVictim();
+                me->getThreatManager().modifyThreatPercent(myriam, -100);
+                if (Creature* cleese = me->FindNearestCreature(NPC_SERGEANT_CLEESE, 30.0f, true))
+                    AttackStart(cleese);
+                if (me->getVictim() == myriam)
+                    EnterEvadeMode();
                 return;
             }
 
@@ -593,7 +650,7 @@ public:
                 playSound = false;
             }
             
-            if (dmgCount < 2)
+            if (dmgCount < 2 || IsRealFight())
                 DoMeleeAttackIfReady();
             else if (me->getVictim()->GetTypeId() == TYPEID_PLAYER)
                 dmgCount = 0;
@@ -990,7 +1047,7 @@ public:
                 me->AddThreat(who, 1.0f);
                 me->AI()->AttackStart(who);
             }
-            else if (me->HealthBelowPct(AI_MIN_HP) && who->GetEntry() == NPC_BLOODFANG_WORGEN)
+            else if (who->GetEntry() == NPC_BLOODFANG_WORGEN) // a staged fight: the worgen never hurt him
                 damage = 0;
         }
 
@@ -1037,6 +1094,12 @@ public:
         void Reset() override
         {
             tSeek = urand(1000, 2000);
+            me->SetUInt32Value(UNIT_FIELD_EMOTE_STATE, EMOTE_STATE_READY1H);   // on guard at his post
+        }
+
+        void JustReachedHome() override
+        {
+            me->SetUInt32Value(UNIT_FIELD_EMOTE_STATE, EMOTE_STATE_READY1H);
         }
 
         void DamageTaken(Unit* who, uint32& damage, DamageEffectType /*dmgType*/)
@@ -1097,36 +1160,72 @@ public:
         npc_mariam_spellwalkerAI(Creature* creature) : ScriptedAI(creature) {}
 
         uint32 tSeek;
+        uint32 tFrostbolt = 0;
 
         void Reset() override
         {
             tSeek = urand(1000, 2000);
+            tFrostbolt = 0;
         }
 
         void DamageTaken(Unit* who, uint32& damage, DamageEffectType /*dmgType*/) override
         {
-            if (me->HealthBelowPct(AI_MIN_HP) && who->GetEntry() == NPC_BLOODFANG_WORGEN)
+            if (who->GetEntry() == NPC_BLOODFANG_WORGEN) // a staged fight: the worgen never hurt her
                 damage = 0;
         }
 
-        void UpdateAI(uint32 diff)
+        // She shoots the worgen from where she stands, so the fight at Sergeant Cleese does not move.
+        void AttackStart(Unit* who) override
+        {
+            if (who && who->GetEntry() == NPC_BLOODFANG_WORGEN)
+                AttackStartNoMove(who);
+            else
+                ScriptedAI::AttackStart(who);
+        }
+
+        // Only a worgen already at grips with Sergeant Cleese: the worgen go for him, never for her.
+        Creature* FindWorgenOnCleese() const
+        {
+            std::list<Creature*> worgens;
+            me->GetCreatureListWithEntryInGrid(worgens, NPC_BLOODFANG_WORGEN, 30.0f);
+            Creature* nearest = nullptr;
+            for (Creature* worgen : worgens)
+                if (worgen->IsAlive() && worgen->getVictim() && worgen->getVictim()->GetEntry() == NPC_SERGEANT_CLEESE)
+                    if (!nearest || me->GetDistance(worgen) < me->GetDistance(nearest))
+                        nearest = worgen;
+            return nearest;
+        }
+
+        void UpdateAI(uint32 diff) override
         {
             if (tSeek <= diff)
             {
-                if ((me->IsAlive()) && (!me->isInCombat() && (me->GetDistance2d(me->GetHomePosition().GetPositionX(), me->GetHomePosition().GetPositionY()) <= 1.0f)))
-                    if (Creature* enemy = me->FindNearestCreature(NPC_BLOODFANG_WORGEN, 5.0f, true))
-                        me->AI()->AttackStart(enemy); //She should really only grab agro when npc Cleese is not there, so we will keep this range small
-                tSeek = urand(1000, 2000); //optimize cpu load, seeking only sometime between 1 and 2 seconds
+                if (me->IsAlive() && !me->isInCombat() && me->GetDistance2d(me->GetHomePosition().GetPositionX(), me->GetHomePosition().GetPositionY()) <= 1.0f)
+                    if (Creature* enemy = FindWorgenOnCleese())
+                        AttackStart(enemy);
+                tSeek = urand(1000, 2000);
             }
             else tSeek -= diff;
 
             if (!UpdateVictim())
                 return;
 
-            if (me->getVictim()->GetEntry() == NPC_BLOODFANG_WORGEN)
-                DoSpellAttackIfReady(SPELL_FROSTBOLT_VISUAL_ONLY); //Dummy spell, visual only to prevent getting agro (Blizz-like)
+            // a mage: Frostbolt every 3 seconds, the worgen take no damage from her (npc_rampaging_worgen)
+            if (tFrostbolt <= diff)
+            {
+                if (!me->HasUnitState(UNIT_STATE_CASTING))
+                {
+                    if (me->getVictim()->GetEntry() == NPC_BLOODFANG_WORGEN)
+                        me->CastCustomSpell(SPELL_FROSTBOLT, SPELLVALUE_BASE_POINT0, 0, me->getVictim(), false); // a staged fight
+                    else
+                        DoCastVictim(SPELL_FROSTBOLT);
+                    tFrostbolt = 3000;
+                }
+            }
             else
-                DoMeleeAttackIfReady();
+                tFrostbolt -= diff;
+
+            DoMeleeAttackIfReady();
         }
     };
 };
@@ -1153,7 +1252,7 @@ public:
 
         uint32 tSummon, tEvent_Timer, tWave_Time;
         bool EventActive, RunOnce;
-        Player* player;
+        ObjectGuid playerGuid;   // the player who accepted the quest
 
         void Reset() override
         {
@@ -1165,19 +1264,38 @@ public:
             me->SetReactState(REACT_PASSIVE); // wounded, lies on the roof for the whole event
         }
 
-        // Summons only despawn out of combat, so without a cap the waves pile up on a level 2-3 player.
-        uint32 CountAliveWorgen() const
+        // own summons only: static runts (35456) stand on the next roof
+        std::list<Creature*> GetOwnWorgen() const
         {
-            uint32 count = 0;
+            std::list<Creature*> own;
             for (uint32 entry : { NPC_WORGEN_ALPHA_C1, NPC_WORGEN_ALPHA_C2, NPC_WORGEN_RUNT_C1, NPC_WORGEN_RUNT_C2 })
             {
                 std::list<Creature*> worgen;
                 me->GetCreatureListWithEntryInGrid(worgen, entry, 100.0f);
-                for (Creature* creature : worgen) // own summons only: static runts (35456) stand on the next roof
+                for (Creature* creature : worgen)
                     if (creature->IsAlive() && creature->isSummon() && creature->ToTempSummon()->GetSummonerGUID() == me->GetGUID())
-                        ++count;
+                        own.push_back(creature);
             }
-            return count;
+            return own;
+        }
+
+        // Summons only despawn out of combat, so without a cap the waves pile up on a level 2-3 player.
+        uint32 CountAliveWorgen() const { return uint32(GetOwnWorgen().size()); }
+
+        // The quest is over (completed, failed or abandoned): no more waves, and the worgen still on the roofs leave.
+        void EndEvent()
+        {
+            EventActive = false;
+            tEvent_Timer = 0;
+            for (Creature* worgen : GetOwnWorgen())
+                worgen->DespawnOrUnsummon(500);
+        }
+
+        void StartEvent(Player* player)
+        {
+            playerGuid = player->GetGUID();
+            EventActive = true;
+            tEvent_Timer = Event_Time; // Event lasts for 2 minutes - We'll stop spawning a few seconds short (Blizz-like)
         }
 
         void SummonNextWave()
@@ -1227,10 +1345,17 @@ public:
                 return;
             else
             {
+                Player* player = ObjectAccessor::GetPlayer(*me, playerGuid);
+                if (!player || player->GetQuestStatus(QUEST_BY_THE_SKIN_ON_HIS_TEETH) != QUEST_STATUS_INCOMPLETE)
+                {
+                    EndEvent();
+                    return;
+                }
+
                 if (tEvent_Timer <= diff)
                 {
                     EventActive = false;
-                    tEvent_Timer = false;
+                    tEvent_Timer = 0;
                     return;
                 }
                 else // Event is still active
@@ -1264,10 +1389,7 @@ public:
         {
             creature->CastSpell(player, SPELL_BY_THE_SKIN_ON_HIS_TEETH, true);
             if (Creature* dempsey = GetClosestCreatureWithEntry(creature, NPC_SEAN_DEMPSEY, 100.0f))
-            {
-                CAST_AI(npc_sean_dempsey::npc_sean_dempseyAI, dempsey->AI())->EventActive = true; // Start Event
-                CAST_AI(npc_sean_dempsey::npc_sean_dempseyAI, dempsey->AI())->tEvent_Timer = Event_Time; // Event lasts for 2 minutes - We'll stop spawning a few seconds short (Blizz-like)
-            }
+                CAST_AI(npc_sean_dempsey::npc_sean_dempseyAI, dempsey->AI())->StartEvent(player);
         }
         return true;
     }
@@ -1840,12 +1962,13 @@ public:
 ## npc_josiah_avery_trigger
 ######*/
 
+// The bite: Josiah turns into a worgen, bites the player and throws him back, then Lorna Crowley shoots him dead.
 class npc_josiah_avery_trigger : public CreatureScript
 {
 public:
     npc_josiah_avery_trigger() : CreatureScript("npc_josiah_avery_trigger") {}
 
-    CreatureAI* GetAI(Creature* creature) const
+    CreatureAI* GetAI(Creature* creature) const override
     {
         return new npc_josiah_avery_triggerAI (creature);
     }
@@ -1854,82 +1977,85 @@ public:
     {
         npc_josiah_avery_triggerAI(Creature* creature) : ScriptedAI(creature) {}
 
-        uint32 Phase, tEvent;
+        uint8 Phase = 0;
+        uint32 tEvent = 0;
         ObjectGuid PlayerGUID;
+        ObjectGuid WorgenGUID;
 
         void Reset() override
         {
-            Phase       = 0;
-            PlayerGUID.Clear();
-            tEvent      = 0;
+            me->SetReactState(REACT_PASSIVE);
+        }
+
+        // set by Josiah when the quest is turned in
+        void SetGUID(ObjectGuid const& guid, int32 /*id*/) override
+        {
+            PlayerGUID = guid;
+            Phase = 0;
+            tEvent = 0;
         }
 
         void UpdateAI(uint32 diff) override
         {
-            if (Creature* Lorna = me->FindNearestCreature(NPC_LORNA_CROWLEY_P4, 60.0f, true))
-            if (Creature* BadAvery = me->FindNearestCreature(NPC_JOSIAH_AVERY_P4, 80.0f, true))
-            if (Player* player = me->SelectNearestPlayer(50.0f))
+            if (PlayerGUID.IsEmpty())
+                return;
+
+            if (tEvent > diff)
             {
-                if (!player->HasAura(SPELL_WORGEN_BITE))
-                    return;
-                else
-                {
-                    PlayerGUID = player->GetGUID();
-                    if (tEvent <= diff)
+                tEvent -= diff;
+                return;
+            }
+
+            Player* player = ObjectAccessor::GetPlayer(*me, PlayerGUID);
+            Creature* worgen = WorgenGUID.IsEmpty() ? nullptr : ObjectAccessor::GetCreature(*me, WorgenGUID);
+            if (!player)
+            {
+                if (worgen)
+                    worgen->DespawnOrUnsummon();
+                me->DespawnOrUnsummon();
+                PlayerGUID.Clear();
+                return;
+            }
+
+            switch (Phase++)
+            {
+                case 0: // Josiah turns into a worgen where he stood, bites and throws the player back toward the stairs
+                    if (TempSummon* summon = me->SummonCreature(NPC_JOSIAH_AVERY_P4, me->GetPositionX(), me->GetPositionY(), me->GetPositionZ(), me->GetAngle(player), TEMPSUMMON_CORPSE_TIMED_DESPAWN, 60000))
                     {
-                        switch (Phase)
-                        {
-                        case (0):
-                        {
-                            me->AI()->Talk(SAY_JOSAIH_AVERY_TRIGGER, PlayerGUID); // Tell Player they have been bitten
-                            tEvent = 200;
-                            Phase++;
-                            break;
-                        }
-
-                        case (1):
-                        {
-                            BadAvery->SetOrientation(BadAvery->GetAngle(player)); // Face Player
-                            BadAvery->CastSpell(player, 69873, true); // Do Cosmetic Attack
-                            player->GetMotionMaster()->MoveJump(-1791.94f, 1427.29f, 12.4584f, 0.0f, 22.0f, 8.0f);
-                            BadAvery->getThreatManager().resetAllAggro();
-                            tEvent = 1200;
-                            Phase++;
-                            break;
-                        }
-
-                        case (2):
-                        {
-                            BadAvery->GetMotionMaster()->MoveJump(-1791.94f, 1427.29f, 12.4584f, 0.0f, 18.0f, 7.0f);
-                            tEvent = 600;
-                            Phase++;
-                            break;
-                        }
-
-                        case (3):
-                        {
-                            Lorna->CastSpell(BadAvery, SPELL_SHOOT, true);
-                            tEvent = 200;
-                            Phase++;
-                            break;
-                        }
-
-                        case (4):
-                        {
-                            BadAvery->CastSpell(BadAvery, SPELL_GET_SHOT, true);
-                            BadAvery->setDeathState(JUST_DIED);
-                            player->SaveToDB();
-                            BadAvery->DespawnOrUnsummon(1000);
-                            me->DespawnOrUnsummon(1000);
-                            tEvent = 5000;
-                            Phase++;
-                            break;
-                        }
-                        }
+                        WorgenGUID = summon->GetGUID();
+                        summon->SetReactState(REACT_PASSIVE);
+                        summon->CastSpell(player, 69873, true); // cosmetic attack
                     }
-                    else
-                        tEvent -= diff;
-                }
+                    player->GetMotionMaster()->MoveJump(-1791.94f, 1427.29f, 12.4584f, 0.0f, 22.0f, 8.0f);
+                    tEvent = 1000;
+                    break;
+                case 1:
+                    Talk(0, PlayerGUID); // You've been bitten by a worgen.
+                    tEvent = 1000;
+                    break;
+                case 2: // Lorna Crowley shoots him
+                    if (worgen)
+                        if (Creature* lorna = me->FindNearestCreature(NPC_LORNA_CROWLEY_P4, 60.0f, true))
+                        {
+                            lorna->SetFacingToObject(worgen);
+                            lorna->CastSpell(worgen, SPELL_SHOOT, true);
+                        }
+                    tEvent = 400;
+                    break;
+                case 3: // he falls and stays on the ground
+                    if (worgen)
+                    {
+                        worgen->CastSpell(worgen, SPELL_GET_SHOT, true);
+                        worgen->Kill(worgen);
+                    }
+                    tEvent = 3000;
+                    break;
+                default: // Lorna back to her post
+                    if (Creature* lorna = me->FindNearestCreature(NPC_LORNA_CROWLEY_P4, 60.0f, true))
+                        lorna->SetFacingTo(lorna->GetHomePosition().GetOrientation());
+                    PlayerGUID.Clear();
+                    me->DespawnOrUnsummon(1000);
+                    break;
             }
         }
     };
@@ -1944,60 +2070,47 @@ class npc_josiah_avery_p2 : public CreatureScript
 public:
     npc_josiah_avery_p2() : CreatureScript("npc_josiah_avery_p2") {}
 
-    bool OnQuestReward(Player* player, Creature* creature, Quest const* quest, uint32 opt) override
+    bool OnQuestReward(Player* player, Creature* creature, Quest const* quest, uint32 /*opt*/) override
     {
         if (quest->GetQuestId() == QUEST_THE_REBEL_LORDS_ARSENAL)
         {
+            creature->AI()->Talk(SAY_JOSIAH_AVERY_TRANSFORM, player->GetGUID());
             creature->AddAura(SPELL_WORGEN_BITE, player);
             player->RemoveAura(SPELL_PHASE_QUEST_2);
-            creature->SetPhaseMask(4, 1);
-            creature->CastSpell(creature, SPELL_SUMMON_JOSIAH_AVERY);
-            creature->SetPhaseMask(2, 1);
+
+            // the scene plays in phase 4, where the player now is
+            creature->SetPhaseMask(4, false);
+            if (TempSummon* trigger = creature->SummonCreature(NPC_JOSIAH_AVERY_TRIGGER, creature->GetPositionX(), creature->GetPositionY(), creature->GetPositionZ(), creature->GetOrientation(), TEMPSUMMON_TIMED_DESPAWN, 30000))
+                trigger->AI()->SetGUID(player->GetGUID());
+            creature->SetPhaseMask(2, false);
         }
         return true;
     }
 
-    CreatureAI* GetAI(Creature* creature) const
+    CreatureAI* GetAI(Creature* creature) const override
     {
         return new npc_josiah_avery_p2AI (creature);
     }
 
+    // Cowers in the cellar and cries out once to each player who comes down.
     struct npc_josiah_avery_p2AI : public ScriptedAI
     {
         npc_josiah_avery_p2AI(Creature* creature) : ScriptedAI(creature) {}
 
-        uint32 tSay, tPlayerCheck;
-        ObjectGuid PlayerGUID;
-        bool Talk;
+        GuidSet heard;
 
-        void Reset() override
+        void MoveInLineOfSight(Unit* who) override
         {
-            tSay        = urand(2000, 4000);
-            PlayerGUID.Clear();
-            tPlayerCheck= 500;
-            Talk        = false;
+            ScriptedAI::MoveInLineOfSight(who);
+
+            if (!who || !who->IsPlayer() || heard.count(who->GetGUID()) || !me->IsWithinDistInMap(who, 10.0f))
+                return;
+
+            heard.insert(who->GetGUID());
+            Talk(SAY_JOSIAH_AVERY_HANDS, who->GetGUID());
         }
 
-        void UpdateAI(uint32 diff) override
-        {
-            if (tPlayerCheck <= diff)
-            {
-                if (Player* player = me->SelectNearestPlayer(10.0f)) // We should only talk when player is close
-                    Talk = true;
-                else
-                    Talk = false;
-            }
-            else
-                tPlayerCheck -= diff;
-
-            if (Talk && tSay <= diff)
-            {
-                me->AI()->Talk(SAY_JOSIAH_AVERY_P2);
-                tSay = urand(2000, 4000);
-            }
-            else
-                tSay -= diff;
-        }
+        void UpdateAI(uint32 /*diff*/) override { }
     };
 };
 
@@ -2494,26 +2607,17 @@ class npc_lord_darius_crowley_c3 : public CreatureScript
 public:
     npc_lord_darius_crowley_c3() : CreatureScript("npc_lord_darius_crowley_c3") {}
 
-    bool OnQuestComplete(Player* player, Creature* /*creature*/, Quest const* quest) override
+    // The turn-in of Last Stand (its SmartAI plays the movie, removes the bite and casts Last Stand Complete). The quest is
+    // already complete when it is handed in, so this is the reward hook, not the completion one.
+    bool OnQuestReward(Player* player, Creature* /*creature*/, Quest const* quest, uint32 /*opt*/) override
     {
-        if (quest->GetQuestId() == 14222)
+        if (quest->GetQuestId() == QUEST_LAST_STAND)
         {
-            player->SendMovieStart(21);
-            player->CastSpell(player, 93477, true);
             player->RemoveAurasDueToSpell(72870);
-            player->CastSpell(player, 76642, true);
-            player->CastSpell(player, 68630, true);
-            player->CastSpell(player, 72788, true);
-            player->CastSpell(player, 68996, true);
-
-            player->CastSpell(player, 69123, true);
-            player->CastSpell(player, 68632, true);
-            player->CastSpell(player, 68634, true);
-
             WorldLocation loc(654, -1818.4f, 2294.25f, 42.2135f, 3.14f);
             player->SetHomebind(loc, 4786);
         }
-        return true;
+        return false;
     }
 };
 
@@ -2526,12 +2630,146 @@ class npc_king_genn_greymane_c2 : public CreatureScript
 public:
     npc_king_genn_greymane_c2() : CreatureScript("npc_king_genn_greymane_c2") {}
 
-    bool OnQuestComplete(Player* player, Creature* /*creature*/, Quest const* /*quest*/) override
+    // Last Chance at Humanity completes itself: its reward window is the only step, so the worgen is freed here.
+    bool OnQuestReward(Player* player, Creature* /*creature*/, Quest const* quest, uint32 /*opt*/) override
     {
+        if (quest->GetQuestId() != QUEST_LAST_CHANCE_AT_HUMANITY)
+            return false;
+
         player->RemoveAurasDueToSpell(68630);
+        player->RemoveAurasDueToSpell(SPELL_STOCKS_STUN);
+        player->RemoveAurasDueToSpell(SPELL_STOCKS_POSE);
         player->RemoveAurasDueToSpell(76642);
         player->CastSpell(player, 68481, true);
-        return true;
+        return false;
+    }
+
+    // Last Chance at Humanity (14375): the worgen wakes up in the Duskhaven stocks. Godfrey wants to put him down, Krennan
+    // will not give up on him, and Greymane settles it and offers the potion, then the player is freed.
+    struct npc_king_genn_greymane_c2AI : public ScriptedAI
+    {
+        npc_king_genn_greymane_c2AI(Creature* creature) : ScriptedAI(creature) { }
+
+        EventMap events;
+        ObjectGuid playerGuid;
+        std::unordered_map<ObjectGuid, time_t> lastScene;
+        std::unordered_map<ObjectGuid, time_t> arrival;
+        uint32 seekTimer = 1000;
+
+        // Back from the movie: the worgen is held in the stocks, in worgen form, unable to move.
+        void PutInStocks(Player* player)
+        {
+            // here the worgen look is the altered form; base points 0: already a worgen, no transformation shown
+            bool const worgen = player->HasAuraType(SPELL_AURA_WORGEN_ALTERED_FORM);
+            bool const stun = player->HasAura(SPELL_STOCKS_STUN), pose = player->HasAura(SPELL_STOCKS_POSE);
+            if (worgen && stun && pose)
+                return;
+
+            if (!worgen)
+                player->CastCustomSpell(SPELL_WORGEN_ALTERED_FORM, SPELLVALUE_BASE_POINT0, 0, player, true);
+            if (!stun)
+                player->AddAura(SPELL_STOCKS_STUN, player);
+            if (!pose)
+                player->AddAura(SPELL_STOCKS_POSE, player);
+        }
+
+        Player* GetScenePlayer() const
+        {
+            Player* player = ObjectAccessor::GetPlayer(*me, playerGuid);
+            if (!player || !player->IsInWorld() || player->GetDistance(me) > 30.0f || player->GetQuestStatus(QUEST_LAST_CHANCE_AT_HUMANITY) == QUEST_STATUS_REWARDED)
+                return nullptr;
+            return player;
+        }
+
+        void TalkTo(uint32 entry, uint8 group, Player* player)
+        {
+            if (entry == me->GetEntry())
+                Talk(group, player->GetGUID());
+            else if (Creature* actor = me->FindNearestCreature(entry, 20.0f))
+                actor->AI()->Talk(group, player->GetGUID());
+        }
+
+        void UpdateAI(uint32 diff) override
+        {
+            if (seekTimer <= diff)
+            {
+                seekTimer = 1000;
+
+                // every second, whoever is held in the stocks stays held, scene running or not
+                std::list<Player*> players;
+                me->GetPlayerListInGrid(players, 10.0f);
+                time_t const now = GameTime::GetGameTime();
+                for (Player* player : players)
+                {
+                    if (!player->GetQuestRewardStatus(QUEST_LAST_STAND) || player->GetQuestStatus(QUEST_LAST_CHANCE_AT_HUMANITY) != QUEST_STATUS_NONE)
+                        continue;
+
+                    PutInStocks(player);
+                    if (!playerGuid.IsEmpty())
+                        continue;
+
+                    // the scene waits for the end of the movie, ninety seconds at most
+                    time_t& arrived = arrival.emplace(player->GetGUID(), now).first->second;
+                    if (player->isWatchingMovie() && now < arrived + 90)
+                        continue;
+
+                    // the scene plays once; afterwards only the potion is offered again, every twenty seconds, until taken
+                    auto itr = lastScene.find(player->GetGUID());
+                    if (itr != lastScene.end())
+                    {
+                        if (now >= itr->second + 20)
+                        {
+                            itr->second = now;
+                            if (Quest const* quest = sQuestDataStore->GetQuestTemplate(QUEST_LAST_CHANCE_AT_HUMANITY))
+                                player->PlayerTalkClass->SendQuestGiverOfferReward(quest, me->GetGUID(), true);
+                        }
+                        continue;
+                    }
+
+                    lastScene[player->GetGUID()] = now;
+                    playerGuid = player->GetGUID();
+                    events.ScheduleEvent(1, 2000);
+                }
+            }
+            else
+                seekTimer -= diff;
+
+            if (playerGuid.IsEmpty())
+                return;
+
+            events.Update(diff);
+            while (uint32 eventId = events.ExecuteEvent())
+            {
+                Player* player = GetScenePlayer();
+                if (!player)
+                {
+                    events.Reset();
+                    playerGuid.Clear();
+                    return;
+                }
+
+                switch (eventId)
+                {
+                    case 1: TalkTo(NPC_LORD_GODFREY_STOCKS, 0, player); events.ScheduleEvent(2, 6000); break;
+                    case 2: TalkTo(NPC_KRENNAN_ARANAS_STOCKS, 0, player); events.ScheduleEvent(3, 8000); break;
+                    case 3: Talk(0, player->GetGUID()); events.ScheduleEvent(4, 7000); break;
+                    case 4: Talk(1, player->GetGUID()); events.ScheduleEvent(5, 5000); break;
+                    case 5:
+                        // the quest is never taken from Greymane: held in the stocks, the worgen is handed the potion
+                        if (Quest const* quest = sQuestDataStore->GetQuestTemplate(QUEST_LAST_CHANCE_AT_HUMANITY))
+                            player->PlayerTalkClass->SendQuestGiverOfferReward(quest, me->GetGUID(), true);
+                        playerGuid.Clear();
+                        break;
+                    default:
+                        break;
+                }
+            }
+        }
+    };
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_king_genn_greymane_c2AI(creature);
     }
 };
 
@@ -2681,6 +2919,7 @@ public:
             Cast            = true;
             KrennanDead     = false;
             SayTimer        = 500;
+            me->SetFlightMovement(CreatureFlightMovementType::DisableGravity);    // summoned up in the tree: no drop before the leap onto the horse
         }
 
         void UpdateAI(uint32 diff) override
@@ -2706,8 +2945,7 @@ public:
             if (!me->HasAura(84275) && Move)
             {
                 me->NearTeleportTo(KRENNAN_END_X, KRENNAN_END_Y, KRENNAN_END_Z, KRENNAN_END_O);
-                me->SetDisableGravity(false); // off the horse seat: walk, not hang in the air
-                me->SetCanFly(false);
+                me->SetFlightMovement(CreatureFlightMovementType::None); // off the horse seat: walk, not hang in the air
                 Say = true;
                 Move = false;
                 SayTimer = 500;
@@ -2753,7 +2991,12 @@ public:
             Phase           = 0;
             Count           = 0;
             EventStart      = false;
+            me->SetReactState(REACT_PASSIVE);   // a fixed gun: it only fires its volley
+            me->SetControlled(true, UNIT_STATE_ROOT);
         }
+
+        void AttackStart(Unit* /*who*/) override { }
+        void MoveInLineOfSight(Unit* /*who*/) override { }
 
         void UpdateAI(uint32 diff) override
         {
@@ -2795,6 +3038,74 @@ public:
         void JustSummoned(Creature* summon) override
         {
             summon->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_REMOVE_CLIENT_CONTROL);
+        }
+    };
+};
+
+/*######
+## npc_gilneas_city_guard_cannons
+## Gilneas City Guards 35504 holding the line by the commandeered cannons: they fight the worgen that reach their
+## post and never run after the ones further off, nor after the worgen blown up by the cannon volley.
+######*/
+
+class npc_gilneas_city_guard_cannons : public CreatureScript
+{
+public:
+    npc_gilneas_city_guard_cannons() : CreatureScript("npc_gilneas_city_guard_cannons") { }
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_gilneas_city_guard_cannonsAI(creature);
+    }
+
+    struct npc_gilneas_city_guard_cannonsAI : public ScriptedAI
+    {
+        npc_gilneas_city_guard_cannonsAI(Creature* creature) : ScriptedAI(creature) { }
+
+        void Reset() override
+        {
+            me->SetUInt32Value(UNIT_FIELD_EMOTE_STATE, EMOTE_STATE_READY1H);
+        }
+
+        void JustReachedHome() override
+        {
+            me->SetUInt32Value(UNIT_FIELD_EMOTE_STATE, EMOTE_STATE_READY1H);
+        }
+
+        bool IsFarFromPost(Unit* who) const
+        {
+            if (who->IsPlayer() || who->isPet())
+                return false;
+            return who->HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_REMOVE_CLIENT_CONTROL) || who->GetDistance(me->GetHomePosition()) > 10.0f;
+        }
+
+        void MoveInLineOfSight(Unit* who) override
+        {
+            if (me->isInCombat() || !who->IsCreature() || !me->IsValidAttackTarget(who) || IsFarFromPost(who))
+                return;
+            if (me->GetDistance(who) < 8.0f)
+                AttackStart(who);
+        }
+
+        void AttackStart(Unit* who) override
+        {
+            if (who && IsFarFromPost(who))
+                return;
+            ScriptedAI::AttackStart(who);
+        }
+
+        void UpdateAI(uint32 /*diff*/) override
+        {
+            if (!UpdateVictim())
+                return;
+
+            if (IsFarFromPost(me->getVictim()))
+            {
+                EnterEvadeMode();
+                return;
+            }
+
+            DoMeleeAttackIfReady();
         }
     };
 };
@@ -6417,6 +6728,7 @@ void AddSC_gilneas()
     new npc_krennan_aranas_c2();
     new npc_lord_godfrey_p4_8();
     new npc_commandeered_cannon();
+    new npc_gilneas_city_guard_cannons();
     new npc_bloodfang_stalker_c1();
     new npc_gilnean_crow();
     new npc_captured_riding_bat();
