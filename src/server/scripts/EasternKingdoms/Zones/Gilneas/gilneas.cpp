@@ -2614,6 +2614,12 @@ public:
         if (quest->GetQuestId() == QUEST_LAST_STAND)
         {
             player->RemoveAurasDueToSpell(72870);
+            // he wakes up held in the stocks, already a worgen: form, stun and pose are set now, before the movie and the
+            // teleport (Greymane keeps them on afterwards)
+            if (!player->HasAuraType(SPELL_AURA_WORGEN_ALTERED_FORM))
+                player->CastCustomSpell(SPELL_WORGEN_ALTERED_FORM, SPELLVALUE_BASE_POINT0, 0, player, true);
+            player->AddAura(SPELL_STOCKS_STUN, player);
+            player->AddAura(SPELL_STOCKS_POSE, player);
             WorldLocation loc(654, -1818.4f, 2294.25f, 42.2135f, 3.14f);
             player->SetHomebind(loc, 4786);
         }
@@ -2636,16 +2642,26 @@ public:
         if (quest->GetQuestId() != QUEST_LAST_CHANCE_AT_HUMANITY)
             return false;
 
-        player->RemoveAurasDueToSpell(68630);
-        player->RemoveAurasDueToSpell(SPELL_STOCKS_STUN);
-        player->RemoveAurasDueToSpell(SPELL_STOCKS_POSE);
-        player->RemoveAurasDueToSpell(76642);
-        player->CastSpell(player, 68481, true);
+        // the reward spell (68639) is cast by Greymane while the worgen is still invisible in the stocks and can miss him:
+        // its potion blackout is cast here. He stays in the stocks while the screen is black, and is freed in the next
+        // phase before it clears.
+        if (!player->HasAura(SPELL_POTION_BLACKOUT))
+            player->CastSpell(player, SPELL_POTION_BLACKOUT, true);
+
+        player->AddDelayedEvent(5000, [player]() -> void
+        {
+            player->RemoveAurasDueToSpell(68630);
+            player->RemoveAurasDueToSpell(SPELL_STOCKS_STUN);
+            player->RemoveAurasDueToSpell(SPELL_STOCKS_POSE);
+            player->RemoveAurasDueToSpell(76642);
+            player->RemoveAurasDueToSpell(67789);
+            player->CastSpell(player, 68481, true);
+        });
         return false;
     }
 
-    // Last Chance at Humanity (14375): the worgen wakes up in the Duskhaven stocks. Godfrey wants to put him down, Krennan
-    // will not give up on him, and Greymane settles it and offers the potion, then the player is freed.
+    // Last Chance at Humanity (14375): the worgen wakes up in the Duskhaven stocks. Krennan will not give up on him, Godfrey
+    // wants to put him down, and Greymane settles it and offers the potion, then the player is freed.
     struct npc_king_genn_greymane_c2AI : public ScriptedAI
     {
         npc_king_genn_greymane_c2AI(Creature* creature) : ScriptedAI(creature) { }
@@ -2750,10 +2766,10 @@ public:
 
                 switch (eventId)
                 {
-                    case 1: TalkTo(NPC_LORD_GODFREY_STOCKS, 0, player); events.ScheduleEvent(2, 6000); break;
-                    case 2: TalkTo(NPC_KRENNAN_ARANAS_STOCKS, 0, player); events.ScheduleEvent(3, 8000); break;
-                    case 3: Talk(0, player->GetGUID()); events.ScheduleEvent(4, 7000); break;
-                    case 4: Talk(1, player->GetGUID()); events.ScheduleEvent(5, 5000); break;
+                    case 1: TalkTo(NPC_KRENNAN_ARANAS_STOCKS, 0, player); events.ScheduleEvent(2, 9000); break;
+                    case 2: TalkTo(NPC_LORD_GODFREY_STOCKS, 0, player); events.ScheduleEvent(3, 8000); break;
+                    case 3: Talk(0, player->GetGUID()); events.ScheduleEvent(4, 11000); break;   // Godfrey has no answer
+                    case 4: Talk(1, player->GetGUID()); events.ScheduleEvent(5, 6000); break;
                     case 5:
                         // the quest is never taken from Greymane: held in the stocks, the worgen is handed the potion
                         if (Quest const* quest = sQuestDataStore->GetQuestTemplate(QUEST_LAST_CHANCE_AT_HUMANITY))

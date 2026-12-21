@@ -36,6 +36,7 @@ enum CreatureIds
     SPELL_STOCKS_STUN                                 = 68631, // Curse of the Worgen: held in the Duskhaven stocks
     SPELL_STOCKS_POSE                                 = 69196, // stocks pose (worgen form only)
     SPELL_WORGEN_ALTERED_FORM                         = 97709,
+    SPELL_POTION_BLACKOUT                             = 68643, // Last Chance at Humanity: blackout, phases updated
     QUEST_LAST_STAND                                  = 14222,
     NPC_BLOODFANG_STALKER_C1                          = 35229, // Main spawns
     NPC_BLOODFANG_STALKER_C2                          = 51277,
