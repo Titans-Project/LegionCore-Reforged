@@ -104,6 +104,56 @@ void WorldSession::HandleQuestGiverHello(WorldPackets::Quest::QuestGiverHello& p
     creature->AI()->sGossipHello(_player);
 }
 
+namespace
+{
+// A quest has just been taken from this giver.
+void ReturnToQuestGiver(Player* player, WorldObject* giver, bool openedFromList, bool launchGossip)
+{
+    PlayerMenu* menu = player->PlayerTalkClass;
+    auto textId = [&]() -> uint32
+    {
+        uint32 const menuId = menu->GetGossipMenu().GetMenuId();
+        return menuId ? player->GetGossipTextId(menuId, giver) : player->GetGossipTextId(giver);
+    };
+    uint32 const shownTextId = textId();
+
+    // accepting may have changed the phase of the player or sent the giver away
+    bool const canInteract = player->CanInteractWithQuestGiver(giver);
+    bool hasOffer = false;
+    if (canInteract)
+    {
+        menu->ClearMenus();
+        player->PrepareQuestMenu(giver->GetGUID());
+        QuestMenu const& quests = menu->GetQuestMenu();
+        for (uint8 i = 0; i < quests.GetMenuItemCount() && !hasOffer; ++i)
+            hasOffer = player->GetQuestStatus(quests.GetItem(i).QuestId) == QUEST_STATUS_NONE;
+    }
+
+    if (canInteract && (hasOffer || launchGossip))
+    {
+        // a scripted quest giver builds its own menu, as when it is opened by hand
+        menu->ClearMenus();
+        if (Creature* creature = giver->ToCreature())
+            if (sScriptMgr->OnGossipHello(player, creature))
+                return;
+
+        player->PrepareGossipMenu(giver, player->GetDefaultGossipMenuForSource(giver), true);
+        // the list, even for a single quest left
+        if (hasOffer || !menu->GetGossipMenu().Empty())
+        {
+            menu->SendGossipMenu(textId(), giver->GetGUID());
+            return;
+        }
+    }
+
+    // the empty menu takes the place of the quest page, which the client would not close otherwise
+    menu->ClearMenus();
+    if (openedFromList)
+        menu->SendGossipMenu(shownTextId, giver->GetGUID());
+    menu->SendCloseGossip();
+}
+}
+
 void WorldSession::HandleQuestGiverAcceptQuest(WorldPackets::Quest::QuestGiverAcceptQuest& packet)
 {
     Object* object;
@@ -190,6 +240,9 @@ void WorldSession::HandleQuestGiverAcceptQuest(WorldPackets::Quest::QuestGiverAc
 
         if (_player->CanAddQuest(quest, true))
         {
+            // the menus still hold what the giver has shown: a single quest is opened at once, anything else is a list
+            bool const openedFromList = !_player->PlayerTalkClass->GetGossipMenu().Empty() || _player->PlayerTalkClass->GetQuestMenu().GetMenuItemCount() > 1;
+
             _player->AddQuestAndCheckCompletion(quest, object);
 
             if (quest->HasFlag(QUEST_FLAGS_PARTY_ACCEPT))
@@ -214,33 +267,14 @@ void WorldSession::HandleQuestGiverAcceptQuest(WorldPackets::Quest::QuestGiverAc
                 }
             }
 
-            _player->PlayerTalkClass->SendCloseGossip();
-
-            if (quest->HasFlag(QUEST_FLAGS_LAUNCH_GOSSIP_ACCEPT))
-            {
-                auto launchGossip = [&](WorldObject* worldObject)
-                {
-                    _player->PlayerTalkClass->ClearMenus();
-                    // a scripted quest giver builds its own menu, as when it is opened by hand
-                    if (Creature* creature = worldObject->ToCreature())
-                        if (sScriptMgr->OnGossipHello(_player, creature))
-                            return;
-
-                    _player->PrepareGossipMenu(worldObject, _player->GetDefaultGossipMenuForSource(worldObject), true);
-
-                    // nothing left to offer but the quest just taken: its progress page would keep the quest window open
-                    QuestMenu const& questMenu = _player->PlayerTalkClass->GetQuestMenu();
-                    if (_player->PlayerTalkClass->GetGossipMenu().Empty() && questMenu.GetMenuItemCount() == 1 && questMenu.GetItem(0).QuestId == quest->GetQuestId())
-                        return;
-
-                    _player->SendPreparedGossip(worldObject);
-                };
-
-                if (Creature* creature = object->ToCreature())
-                    launchGossip(creature);
-                else if (GameObject* go = object->ToGameObject())
-                    launchGossip(go);
-            }
+            // Back to the list of the giver while he has other quests to offer, as in retail. Closing is not enough for a quest
+            // opened from the list: the client then keeps the page of the quest just taken, with a dead Accept button.
+            WorldObject* giver = object->ToCreature() ? static_cast<WorldObject*>(object->ToCreature()) : object->ToGameObject();
+            bool const launchGossip = giver && quest->HasFlag(QUEST_FLAGS_LAUNCH_GOSSIP_ACCEPT);
+            if (giver && (openedFromList || launchGossip))
+                ReturnToQuestGiver(_player, giver, openedFromList, launchGossip);
+            else
+                _player->PlayerTalkClass->SendCloseGossip();
 
             if (quest->SourceSpellID)
                 _player->CastSpell(_player, quest->SourceSpellID, true);
