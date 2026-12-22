@@ -1397,6 +1397,11 @@ uint8 Aura::CalcMaxCharges(Unit* caster, bool add) const
                 case 16870:
                     canStack = true;
                     break;
+                case 164545: // Solar Empowerment
+                case 164547: // Lunar Empowerment
+                    // Starsurge (Rank 2) raises the maximum; each cast still grants a single charge
+                    canStack = add;
+                    break;
                 default:
                     break;
             }
