@@ -1,3 +1,11 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+////////////////////////////////////////////
+
 #include "blackwing_descent.h"
 
 enum ScriptTexts
@@ -1862,11 +1870,7 @@ public:
             float speedZ = float(GetSpellInfo()->Effects[effIndex]->CalcValue() / 10);
             float speedXY = float(GetSpellInfo()->Effects[effIndex]->MiscValue / 10);
 
-            GetHitUnit()->GetMotionMaster()->MoveJump(
-                GetCaster()->GetPositionX(),
-                GetCaster()->GetPositionY(),
-                GetCaster()->GetPositionZ(),
-                speedXY, speedZ);
+            GetHitUnit()->GetMotionMaster()->MoveJump(GetCaster()->GetPositionX(), GetCaster()->GetPositionY(), GetCaster()->GetPositionZ(), 0.0f, speedXY, speedZ);
         }
 
         void Register()

@@ -1241,7 +1241,7 @@ struct npc_water_bubble : ScriptedAI
             if (timer <= diff)
             {
                 timer = 0;
-                me->GetMotionMaster()->MoveJump(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ() + 4.0f, 1.0f, 1.0f);
+                me->GetMotionMaster()->MoveJump(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ() + 4.0f, 0.0f, 1.0f, 1.0f);
             }
             else
                 timer -= diff;

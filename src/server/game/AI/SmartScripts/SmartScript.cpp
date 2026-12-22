@@ -2235,9 +2235,9 @@ void SmartScript::ProcessAction(SmartScriptHolder& e, Unit* unit, uint32 var0, u
             me->GetMotionMaster()->Clear();
 
             if (e.GetTargetType() == SMART_TARGET_ACTION_INVOKER)
-                me->GetMotionMaster()->MoveJump(unit->GetPositionX(), unit->GetPositionY(), unit->GetPositionZ(), static_cast<float>(e.action.jump.speedxy), static_cast<float>(e.action.jump.speedz));
+                me->GetMotionMaster()->MoveJump(unit->GetPositionX(), unit->GetPositionY(), unit->GetPositionZ(), 0.0f, static_cast<float>(e.action.jump.speedxy), static_cast<float>(e.action.jump.speedz));
             else
-                me->GetMotionMaster()->MoveJump(e.target.x, e.target.y, e.target.z, static_cast<float>(e.action.jump.speedxy), static_cast<float>(e.action.jump.speedz));
+                me->GetMotionMaster()->MoveJump(e.target.x, e.target.y, e.target.z, 0.0f, static_cast<float>(e.action.jump.speedxy), static_cast<float>(e.action.jump.speedz));
             // TODO: Resume path when reached jump location
             break;
         }

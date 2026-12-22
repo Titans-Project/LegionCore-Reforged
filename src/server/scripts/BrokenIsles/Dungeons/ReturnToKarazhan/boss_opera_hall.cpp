@@ -1,3 +1,11 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+////////////////////////////////////////////
+
 #include "return_to_karazhan.h"
 
 enum Says
@@ -390,7 +398,7 @@ public:
                 switch (eventId)
                 {
                     case EVENT_1:
-                        me->GetMotionMaster()->MoveJump(-10894.74f, -1778.19f, 90.47f, 20.0f, 10.0f, 1);
+                        me->GetMotionMaster()->MoveJump(-10894.74f, -1778.19f, 90.47f, 0.0f, 20.0f, 10.0f, 1);
                         break;
                     case EVENT_2:
                         me->SetFacingTo(4.62f);
@@ -400,10 +408,10 @@ public:
                         events.RescheduleEvent(EVENT_4, 2 * IN_MILLISECONDS);
                         break;
                     case EVENT_4:
-                        me->GetMotionMaster()->MoveJump(-10895.53f, -1785.79f, 92.34f, 10.0f, 10.0f, 2);
+                        me->GetMotionMaster()->MoveJump(-10895.53f, -1785.79f, 92.34f, 0.0f, 10.0f, 10.0f, 2);
                         break;
                     case EVENT_5:
-                        me->GetMotionMaster()->MoveJump(-10896.03f, -1792.25f, 78.39f, 15.0f, 15.0f, 3);
+                        me->GetMotionMaster()->MoveJump(-10896.03f, -1792.25f, 78.39f, 0.0f, 15.0f, 15.0f, 3);
                         break;
                     case EVENT_6:
                         instance->SetData(DATA_OPERA_HALL_INTRO, IN_PROGRESS);

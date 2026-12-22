@@ -585,7 +585,7 @@ public:
                     me->SetSpeed(MOVE_FLIGHT, 2.5f, true);
 
                     if (Unit* l_Target = SelectTarget(SELECT_TARGET_RANDOM, 0, 50.0f, true))
-                        me->GetMotionMaster()->MoveJump(l_Target->GetPositionX(), l_Target->GetPositionY(), l_Target->GetPositionZ(), 15.0f, 20.0f, 10.0f, MovementAzzakelMalevolentCrash);
+                        me->GetMotionMaster()->MoveJump(l_Target->GetPositionX(), l_Target->GetPositionY(), l_Target->GetPositionZ(), 0.0f, 15.0f, 20.0f, MovementAzzakelMalevolentCrash);
 
                     events.RescheduleEvent(EventMalevolentCrush01, 20 * IN_MILLISECONDS);
                     break;

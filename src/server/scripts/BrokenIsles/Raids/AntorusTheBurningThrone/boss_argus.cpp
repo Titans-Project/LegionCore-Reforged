@@ -1,3 +1,11 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+////////////////////////////////////////////
+
 #include "antorus.h"
 #include "AreaTriggerAI.h"
 
@@ -634,7 +642,7 @@ struct boss_argus : BossAI
         me->CastSpellDelay(me, SPELL_GRASP_OF_THE_UNMAKER, true, 4500);
         me->AddDelayedCombat(10000, [this]() -> void
         {
-            me->GetMotionMaster()->MoveJump(2843.37f, -4567.70f, 291.94f, 30.0f, 0.0f);
+            me->GetMotionMaster()->MoveJump(2843.37f, -4567.70f, 291.94f, 0.0f, 30.0f, 0.0f);
             me->SetDisableGravity(false);
         });
     }

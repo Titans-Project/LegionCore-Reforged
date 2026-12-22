@@ -1,3 +1,11 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+////////////////////////////////////////////
+
 #include "trial_of_valor.h"
 #include "ScriptUtils.h"
 #include "AreaTriggerAI.h"
@@ -931,7 +939,7 @@ struct npc_tov_hymdall : ScriptedAI
             case ACTION_2:
                 me->setFaction(16);
                 instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
-                me->GetMotionMaster()->MoveJump(2410.51f, 508.8186f, 748.9946f, 20, 10, 2, 0.91346f);
+                me->GetMotionMaster()->MoveJump(2410.51f, 508.8186f, 748.9946f, 0.91346f, 20, 10, 2, true);
                 me->AddDelayedEvent(2000, [=]() -> void
                 {
                     if (auto player = me->FindNearestPlayer(300.0f, true))
@@ -1174,7 +1182,7 @@ struct npc_tov_hyrja : ScriptedAI
                 me->setFaction(16);
                 me->RemoveAura(SpellHoverModeAnimState);
                 instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
-                me->GetMotionMaster()->MoveJump(2414.0634f, 552.47f, 748.9953f, 20, 10, 2, 4.82082f);
+                me->GetMotionMaster()->MoveJump(2414.0634f, 552.47f, 748.9953f, 4.82082f, 20, 10, 2, true);
                 me->AddDelayedEvent(2000, [=]() -> void
                 {
                     if (auto player = me->FindNearestPlayer(300.0f, true))

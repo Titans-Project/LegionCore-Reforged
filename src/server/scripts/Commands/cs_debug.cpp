@@ -1801,7 +1801,7 @@ public:
         float speedXY   = (float)atof(cspeedXY);
         float speedZ    = (float)atof(cspeedZ);
 
-        target->ToUnit()->GetMotionMaster()->MoveJump(x, y,z, speedXY, speedZ);
+        target->ToUnit()->GetMotionMaster()->MoveJump(x, y, z, 0.0f, speedXY, speedZ);
         return true;
     }
 

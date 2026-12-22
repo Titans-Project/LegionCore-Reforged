@@ -585,7 +585,7 @@ public:
             {
             case ACTION_KLAXXI_IN_PROGRESS:
                 instance->SendEncounterUnit(ENCOUNTER_FRAME_ENGAGE, me);
-                me->GetMotionMaster()->MoveJump(1582.4f, -5684.9f, -313.635f, 15.0f, 15.0f, 1);
+                me->GetMotionMaster()->MoveJump(1582.4f, -5684.9f, -313.635f, 0.0f, 15.0f, 15.0f, 1);
                 me->SetAnimTier(AnimTier::Fly);
                 break;
             case ACTION_RE_ATTACK:
@@ -948,7 +948,7 @@ public:
                         events.DelayEvents(6000);
                         me->StopAttack();
                         me->SetAnimTier(AnimTier::Fly);
-                        me->GetMotionMaster()->MoveJump(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ() + 10.0f, 15.0f, 15.0f, 4);
+                        me->GetMotionMaster()->MoveJump(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ() + 10.0f, 0.0f, 15.0f, 15.0f, 4);
                     }
                     else
                         events.RescheduleEvent(EVENT_DEATH_FROM_ABOVE, 34000);
@@ -1032,7 +1032,7 @@ public:
                     me->StopAttack();
                     me->SetAnimTier(AnimTier::Fly);
                     if (Creature* ab = me->FindNearestCreature(NPC_AMBER_BOMB, 110.0f, true))
-                        me->GetMotionMaster()->MoveJump(ab->GetPositionX(), ab->GetPositionY(), ab->GetPositionZ() + 5.0f, 15.0f, 15.0f, 2);
+                        me->GetMotionMaster()->MoveJump(ab->GetPositionX(), ab->GetPositionY(), ab->GetPositionZ() + 5.0f, 0.0f, 15.0f, 15.0f, 2);
                     break;
                 case EVENT_FLASH:
                     me->StopAttack();
@@ -1043,7 +1043,7 @@ public:
                     break;
                     //Special
                 case EVENT_RE_ATTACK:
-                    me->GetMotionMaster()->MoveJump(1582.4f, -5684.9f, -313.635f, 15.0f, 15.0f, 3);
+                    me->GetMotionMaster()->MoveJump(1582.4f, -5684.9f, -313.635f, 0.0f, 15.0f, 15.0f, 3);
                     break;
                     //HM
                 case EVENT_PARAGONS_PURPOSE:

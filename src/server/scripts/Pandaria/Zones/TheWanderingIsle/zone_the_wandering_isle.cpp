@@ -1714,7 +1714,7 @@ public:
 
                     do { newPlace = urand(0, 3); } while (newPlace == actualPlace);
 
-                    me->GetMotionMaster()->MoveJump(rocksPos[newPlace].GetPositionX(), rocksPos[newPlace].GetPositionY(), rocksPos[newPlace].GetPositionZ(), 10.0f, 10.0f, 1);
+                    me->GetMotionMaster()->MoveJump(rocksPos[newPlace].GetPositionX(), rocksPos[newPlace].GetPositionY(), rocksPos[newPlace].GetPositionZ(), 0.0f, 10.0f, 10.0f, 1);
                     me->AddAura(SPELL_WATER_SPOUT_WARNING, me); // Just visual
                     actualPlace = newPlace;
                     break;

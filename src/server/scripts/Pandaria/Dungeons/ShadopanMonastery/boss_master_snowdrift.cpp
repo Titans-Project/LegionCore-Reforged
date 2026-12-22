@@ -1,3 +1,11 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+////////////////////////////////////////////
+
 /*==============
 ==============*/
 
@@ -242,7 +250,7 @@ struct boss_master_snowdrift : public BossAI
                 if (Creature* position = instance->instance->GetCreature(instance->GetGuidData(DATA_RANDOM_SECOND_POS)))
                 {
                     (*itr)->GetMotionMaster()->Clear();
-                    (*itr)->GetMotionMaster()->MoveJump(position->GetPositionX(), position->GetPositionY(), position->GetPositionZ(), 20.0f, 30.0f, POINT_NOVICE_DEFEATED_SECOND);
+                    (*itr)->GetMotionMaster()->MoveJump(position->GetPositionX(), position->GetPositionY(), position->GetPositionZ(), 0.0f, 20.0f, 30.0f, POINT_NOVICE_DEFEATED_SECOND);
                 }
             }
 
@@ -456,7 +464,7 @@ struct npc_snowdrift_novice : public ScriptedAI
         {
             float x, y;
             GetPositionWithDistInOrientation(me, 40.0f, 4.0f, x, y);
-            me->GetMotionMaster()->MoveJump(x, y, me->GetMap()->GetHeight(x, y, me->GetPositionZ()), 20, 10, POINT_NOVICE_JUMP);
+            me->GetMotionMaster()->MoveJump(x, y, me->GetMap()->GetHeight(x, y, me->GetPositionZ()), 0.0f, 20, 10, POINT_NOVICE_JUMP);
             jumpDone = true;
         }
     }
@@ -535,7 +543,7 @@ struct npc_snowdrift_novice : public ScriptedAI
                     EnterEvadeMode();
                     me->CombatStop();
                     me->SetHomePosition(position->GetPositionX(), position->GetPositionY(), position->GetPositionZ(), position->GetOrientation());
-                    me->GetMotionMaster()->MoveJump(position->GetPositionX(), position->GetPositionY(), position->GetPositionZ(), 20.0f, 10.0f, POINT_NOVICE_DEFEATED);
+                    me->GetMotionMaster()->MoveJump(position->GetPositionX(), position->GetPositionY(), position->GetPositionZ(), 0.0f, 20.0f, 10.0f, POINT_NOVICE_DEFEATED);
                 }
                 break;
             }
@@ -568,7 +576,7 @@ struct npc_snowdrift_miniboss : public ScriptedAI
         {
             float x, y;
             GetPositionWithDistInOrientation(me, 30.0f, 4.23f, x, y);
-            me->GetMotionMaster()->MoveJump(x, y, me->GetMap()->GetHeight(x, y, me->GetPositionZ()), 20, 10, POINT_MINIBOSS_JUMP);
+            me->GetMotionMaster()->MoveJump(x, y, me->GetMap()->GetHeight(x, y, me->GetPositionZ()), 0.0f, 20, 10, POINT_MINIBOSS_JUMP);
             jumpDone = true;
 
             if (me->GetEntry() == NPC_FLAGRANT_LOTUS)

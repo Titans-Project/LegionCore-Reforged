@@ -406,7 +406,7 @@ public:
         void HandleOnCast()
         {
             if (Unit* caster = GetCaster())
-                caster->GetMotionMaster()->MoveJump(1273.716f, 1039.498f, 434.867f, 20.0f, 15.0f, GetSpellInfo()->Id, 0.966f, 0); 
+                caster->GetMotionMaster()->MoveJump(1273.716f, 1039.498f, 434.867f, 0.966f, 20.0f, 15.0f, GetSpellInfo()->Id, true); 
         }
 
         void Register() override
@@ -1350,7 +1350,7 @@ class spell_gen_launch : public SpellScriptLoader
                     float dist = position->GetExactDist2d(player->GetPositionX(), player->GetPositionY());
                     float speedXY = dist;
 
-                    player->GetMotionMaster()->MoveJump(position->GetPositionX(), position->GetPositionY(), position->GetPositionZ(), speedXY, speedZ);
+                    player->GetMotionMaster()->MoveJump(position->GetPositionX(), position->GetPositionY(), position->GetPositionZ(), 0.0f, speedXY, speedZ);
                 }
             }
 

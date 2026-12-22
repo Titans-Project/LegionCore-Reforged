@@ -1,3 +1,11 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+////////////////////////////////////////////
+
 /*
     Dungeon : Halls of Valor 100-110
     Encounter: Odyn
@@ -274,7 +282,7 @@ public:
                 {
                     case EVENT_SKOVALD_DONE_1:
                         Talk(SAY_INTRO_2); //There is one final trial that awaits......
-                        me->GetMotionMaster()->MoveJump(2399.30f, 528.85f, 749.0f, 25.0f, 15.0f, 1);
+                        me->GetMotionMaster()->MoveJump(2399.30f, 528.85f, 749.0f, 0.0f, 25.0f, 15.0f, 1);
                         events.RescheduleEvent(EVENT_SKOVALD_DONE_2, 10000);
                         break;
                     case EVENT_SKOVALD_DONE_2:

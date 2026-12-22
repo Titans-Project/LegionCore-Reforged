@@ -1,3 +1,11 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+////////////////////////////////////////////
+
 ////////////////////////////////////////////////////////////////////////////////
 //
 //  MILLENIUM-STUDIO
@@ -1593,7 +1601,7 @@ struct npc_highmaul_ravenous_bloodmaw : public ScriptedAI
                 float x = me->GetPositionX() + (9.0f * cos(me->GetOrientation()));
                 float y = me->GetPositionY() + (9.0f * sin(me->GetOrientation()));
 
-                me->GetMotionMaster()->MoveJump(x, y, arenaFloor, 15.0f, 25.0f, me->GetOrientation());
+                me->GetMotionMaster()->MoveJump(x, y, arenaFloor, me->GetOrientation(), 15.0f, 25.0f);
 
                 AddDelayedEvent(2 * IN_MILLISECONDS, [this]() -> void { me->CastSpell(me, OnTheHunt, false); });
                 break;

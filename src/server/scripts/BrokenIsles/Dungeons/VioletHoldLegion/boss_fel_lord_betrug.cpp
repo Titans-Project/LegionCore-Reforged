@@ -1,3 +1,11 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+////////////////////////////////////////////
+
 /*
     Dungeon : Violet Hold Legion 100-110
     Encounter: Fel Lord Betrug
@@ -138,7 +146,7 @@ public:
             if (action == 1)
             {
                 me->SetVisible(true);
-                me->GetMotionMaster()->MoveJump(saboFightPos.GetPositionX(), saboFightPos.GetPositionY(), saboFightPos.GetPositionZ(), 20.0f, 20.0f, 10);
+                me->GetMotionMaster()->MoveJump(saboFightPos.GetPositionX(), saboFightPos.GetPositionY(), saboFightPos.GetPositionZ(), 0.0f, 20.0f, 20.0f, 10);
                 me->SetHomePosition(saboFightPos);
             }
 

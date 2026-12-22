@@ -1,3 +1,10 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+////////////////////////////////////////////
 
 //Siege of Orgrimmar
 
@@ -2464,7 +2471,7 @@ public:
                         {
                             player->SetFlag(PLAYER_FIELD_PLAYER_FLAGS, PLAYER_ALLOW_ONLY_ABILITY); //for safe(block all ability)
                             player->RemoveAurasDueToSpell(SPELL_ON_CONVEYOR);
-                            player->GetMotionMaster()->MoveJump(1983.22f, -5559.18f, -309.3264f, 30.0f, 30.0f, 145351);
+                            player->GetMotionMaster()->MoveJump(1983.22f, -5559.18f, -309.3264f, 0.0f, 30.0f, 30.0f, 145351);
                         }
                     }
                 }

@@ -587,7 +587,7 @@ public:
                     {
                         float x, y;
                         GetPositionWithDistInOrientation(me, dist, me->GetOrientation(), x, y);
-                        bh->GetMotionMaster()->MoveJump(x, y, bh->GetPositionZ(), 7.0f, 0.0f, 1);
+                        bh->GetMotionMaster()->MoveJump(x, y, bh->GetPositionZ(), 0.0f, 7.0f, 0.0f, 1);
                     }
                     break;
                 }
@@ -666,7 +666,7 @@ public:
                     {
                         float x, y;
                         GetPositionWithDistInOrientation(bhbase, dist, bhbase->GetOrientation(), x, y);
-                        me->GetMotionMaster()->MoveJump(x, y, me->GetPositionZ(), 7.0f, 0.0f, 1);
+                        me->GetMotionMaster()->MoveJump(x, y, me->GetPositionZ(), 0.0f, 7.0f, 0.0f, 1);
                     }
                 }
             }

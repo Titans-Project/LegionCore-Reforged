@@ -1,3 +1,11 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+////////////////////////////////////////////
+
 #include "lost_city_of_the_tolvir.h"
 #include "AchievementMgr.h"
 
@@ -490,7 +498,7 @@ class spell_wailing_winds : public SpellScript
         {
             float dist = frand(10.0f, 30.0f);
             target->GetNearPoint2D(x, y, dist, angle);
-            target->GetMotionMaster()->MoveJump(x, y, FLOR_COORD_Z, SpeedXY, SpeedZ);
+            target->GetMotionMaster()->MoveJump(x, y, FLOR_COORD_Z, 0.0f, SpeedXY, SpeedZ);
         }
     }
 

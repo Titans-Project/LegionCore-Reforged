@@ -1,20 +1,15 @@
-/*
- * Copyright (C) 2008-2012 TrinityCore <http://www.trinitycore.org/>
- * Copyright (C) 2006-2009 ScriptDev2 <https://scriptdev2.svn.sourceforge.net/>
- *
- * This program is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation; either version 2 of the License, or (at your
- * option) any later version.
- *
- * This program is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
- * more details.
- *
- * You should have received a copy of the GNU General Public License along
- * with this program. If not, see <http://www.gnu.org/licenses/>.
- */
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///   Copyright 2008-2012 TrinityCore    ///
+///    <http://www.trinitycore.org/>     ///
+///    Copyright 2006-2009 ScriptDev2    ///
+///                                      ///
+////////////////////////////////////////////
 
 #include "PlayerDefines.h"
 #include "throne_of_thunder.h"
@@ -870,7 +865,7 @@ public:
                         float destdist = dist - 15.0f;
                         float x, y;
                         GetPositionWithDistInOrientation(me, destdist, ang, x, y);
-                        me->GetMotionMaster()->MoveJump(x, y, jikun->GetPositionZ() + 50.0f, 10.0f, 10.0f, 3);
+                        me->GetMotionMaster()->MoveJump(x, y, jikun->GetPositionZ() + 50.0f, 0.0f, 10.0f, 10.0f, 3);
                     }
                     break;
                 case EVENT_ENTERCOMBAT:
@@ -890,19 +885,19 @@ public:
                     me->SetFacingTo(_ang);
                     float x, y;
                     GetPositionWithDistInOrientation(me, urand(20, 25), _ang, x, y);
-                    me->GetMotionMaster()->MoveJump(x, y, me->GetPositionZ(), 10.0f, 10.0f, 4);
+                    me->GetMotionMaster()->MoveJump(x, y, me->GetPositionZ(), 0.0f, 10.0f, 10.0f, 4);
                 }
                 break;
                 case EVENT_MOVE_TO_DEST_POS:
                     if (Creature* jikun = me->GetCreature(*me, instance->GetGuidData(NPC_JI_KUN)))
-                        me->GetMotionMaster()->MoveJump(me->GetPositionX(), me->GetPositionY(), jikun->GetPositionZ() + 50.0f, 10.0f, 10.0f, 5);
+                        me->GetMotionMaster()->MoveJump(me->GetPositionX(), me->GetPositionY(), jikun->GetPositionZ() + 50.0f, 0.0f, 10.0f, 10.0f, 5);
                     break;
                 //Fly mechanic: juvenile - lowest front nest
                 case EVENT_TAKEOFF_3:
                     if (Creature* jikun = me->GetCreature(*me, instance->GetGuidData(NPC_JI_KUN)))
                     {
                         me->SetFacingToObject(jikun);
-                        me->GetMotionMaster()->MoveJump(me->GetPositionX(), me->GetPositionY(), jikun->GetPositionZ() + 10.0f, 10.0f, 10.0f, 6);
+                        me->GetMotionMaster()->MoveJump(me->GetPositionX(), me->GetPositionY(), jikun->GetPositionZ() + 10.0f, 0.0f, 10.0f, 10.0f, 6);
                     }
                     break;
                 case EVENT_MOVE_TO_DEST_POS_2:
@@ -913,7 +908,7 @@ public:
                         float destdist = dist - 15.0f;
                         float x, y;
                         GetPositionWithDistInOrientation(me, destdist, ang, x, y);
-                        me->GetMotionMaster()->MoveJump(x, y, jikun->GetPositionZ() + 50.0f, 10.0f, 10.0f, 7);
+                        me->GetMotionMaster()->MoveJump(x, y, jikun->GetPositionZ() + 50.0f, 0.0f, 10.0f, 10.0f, 7);
                     }
                     break;
                 //Battle Spell
@@ -1052,7 +1047,7 @@ public:
                         float destdist = dist - 35.0f;
                         float x, y;
                         GetPositionWithDistInOrientation(me, destdist, ang, x, y);
-                        me->GetMotionMaster()->MoveJump(x, y, -30.86f, 20.0f, 20.0f, 2);
+                        me->GetMotionMaster()->MoveJump(x, y, -30.86f, 0.0f, 20.0f, 20.0f, 2);
                     }
                 }
             }

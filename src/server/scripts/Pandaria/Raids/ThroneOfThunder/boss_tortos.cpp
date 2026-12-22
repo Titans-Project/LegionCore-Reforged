@@ -1,20 +1,15 @@
-/*
- * Copyright (C) 2008-2012 TrinityCore <http://www.trinitycore.org/>
- * Copyright (C) 2006-2009 ScriptDev2 <https://scriptdev2.svn.sourceforge.net/>
- *
- * This program is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation; either version 2 of the License, or (at your
- * option) any later version.
- *
- * This program is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
- * more details.
- *
- * You should have received a copy of the GNU General Public License along
- * with this program. If not, see <http://www.gnu.org/licenses/>.
- */
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///   Copyright 2008-2012 TrinityCore    ///
+///    <http://www.trinitycore.org/>     ///
+///    Copyright 2006-2009 ScriptDev2    ///
+///                                      ///
+////////////////////////////////////////////
 
 #include "throne_of_thunder.h"
 
@@ -235,7 +230,7 @@ public:
                             {
                                 num++;
                                 if (Creature* wt = me->SummonCreature(NPC_WHIRL_TURTLE, me->GetPositionX(), me->GetPositionY(), me->GetPositionZ(), 0.0f))
-                                    wt->GetMotionMaster()->MoveJump((*itr)->GetPositionX(), (*itr)->GetPositionY(), me->GetPositionZ(), 8.0f, 0.0f, 2);
+                                    wt->GetMotionMaster()->MoveJump((*itr)->GetPositionX(), (*itr)->GetPositionY(), me->GetPositionZ(), 0.0f, 8.0f, 0.0f, 2);
                                 if (num == 3)
                                     break;
                             }
@@ -311,7 +306,7 @@ public:
                     float x, y;
                     float ang = pl->GetOrientation();
                     GetPositionWithDistInOrientation(pl, 100.0f, ang, x, y);
-                    me->GetMotionMaster()->MoveJump(x, y, -61.2176f, 42.0f, 0.0f, 1);
+                    me->GetMotionMaster()->MoveJump(x, y, -61.2176f, 0.0f, 42.0f, 0.0f, 1);
                     me->AddAura(SPELL_KICK_SHELL_I_AURA, me);
                 }
             }
@@ -364,7 +359,7 @@ public:
                 case EVENT_CHANGE_POSITION:
                     if (!me->HasAura(SPELL_SHELL_BLOCK))
                         if (Unit* target = SelectTarget(SELECT_TARGET_RANDOM, 0, 80.0f, true))
-                            me->GetMotionMaster()->MoveJump(target->GetPositionX(), target->GetPositionY(), me->GetPositionZ(), 8.0f, 0.0f, 2);
+                            me->GetMotionMaster()->MoveJump(target->GetPositionX(), target->GetPositionY(), me->GetPositionZ(), 0.0f, 8.0f, 0.0f, 2);
                     break;
                 }
             }

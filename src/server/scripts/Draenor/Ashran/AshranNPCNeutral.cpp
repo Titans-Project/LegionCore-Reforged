@@ -533,7 +533,7 @@ public:
                 if (Creature* l_SLG = Creature::GetCreature(*me, l_Ashran->GetGenericMoPGuid(l_Ashran->GetCurrentBattleType())))
                 {
                     Position l_Pos = l_SLG->GetPosition();
-                    me->GetMotionMaster()->MoveJump(l_Pos.m_positionX, l_Pos.m_positionY, l_Pos.m_positionZ, 100.0f, 100.0f, me->GetOrientation(), 1);
+                    me->GetMotionMaster()->MoveJump(l_Pos.m_positionX, l_Pos.m_positionY, l_Pos.m_positionZ, me->GetOrientation(), 100.0f, 100.0f, 1);
                 }
             }
         }

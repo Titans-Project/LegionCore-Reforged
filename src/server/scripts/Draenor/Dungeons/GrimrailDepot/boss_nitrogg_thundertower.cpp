@@ -364,7 +364,7 @@ class boss_nitrogg_thundertower : public CreatureScript
                 me->SetReactState(ReactStates::REACT_PASSIVE);
                 me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_REMOVE_CLIENT_CONTROL);
                 //me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
-                me->GetMotionMaster()->MoveJump(1646.839f, 1841.400f, 107.383f, 15.0f, 15.0f, eNitroggThundertowerMovments::MovementAboardOnTurret);
+                me->GetMotionMaster()->MoveJump(1646.839f, 1841.400f, 107.383f, 0.0f, 15.0f, 15.0f, eNitroggThundertowerMovments::MovementAboardOnTurret);
             }
             events.Update(p_Diff);
 

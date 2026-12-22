@@ -1,20 +1,15 @@
-/*
- * Copyright (C) 2008-2012 TrinityCore <http://www.trinitycore.org/>
- * Copyright (C) 2006-2009 ScriptDev2 <https://scriptdev2.svn.sourceforge.net/>
- *
- * This program is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation; either version 2 of the License, or (at your
- * option) any later version.
- *
- * This program is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
- * more details.
- *
- * You should have received a copy of the GNU General Public License along
- * with this program. If not, see <http://www.gnu.org/licenses/>.
- */
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///   Copyright 2008-2012 TrinityCore    ///
+///    <http://www.trinitycore.org/>     ///
+///    Copyright 2006-2009 ScriptDev2    ///
+///                                      ///
+////////////////////////////////////////////
 
 #include "throne_of_thunder.h"
 
@@ -492,7 +487,7 @@ public:
         void DoAction(int32 const action)
         {
             if (action == ACTION_INTRO)
-                me->GetMotionMaster()->MoveJump(5433.32f, 5745.32f, 129.6066f, 25.0f, 25.0f, 0);
+                me->GetMotionMaster()->MoveJump(5433.32f, 5745.32f, 129.6066f, 0.0f, 25.0f, 25.0f, 0);
         }
 
         void JustDied(Unit* /*killer*/)
@@ -895,26 +890,26 @@ public:
                     switch (data)
                     {
                     case 1:
-                        me->GetMotionMaster()->MoveJump(farrakdestpos[1].GetPositionX(), farrakdestpos[1].GetPositionY(), farrakdestpos[1].GetPositionZ(), 7.0f, 0.0f, 1);
+                        me->GetMotionMaster()->MoveJump(farrakdestpos[1].GetPositionX(), farrakdestpos[1].GetPositionY(), farrakdestpos[1].GetPositionZ(), 0.0f, 7.0f, 0.0f, 1);
                         break;
                     case 2:
-                        me->GetMotionMaster()->MoveJump(farrakdestpos[2].GetPositionX(), farrakdestpos[2].GetPositionY(), farrakdestpos[2].GetPositionZ(), 7.0f, 0.0f, 2);
+                        me->GetMotionMaster()->MoveJump(farrakdestpos[2].GetPositionX(), farrakdestpos[2].GetPositionY(), farrakdestpos[2].GetPositionZ(), 0.0f, 7.0f, 0.0f, 2);
                         break;
                     }
                     break;
                 case NPC_GURUBASHI_BLOODLORD:
                     if (!data)
-                        me->GetMotionMaster()->MoveJump(gurubashidestpos[0].GetPositionX(), gurubashidestpos[0].GetPositionY(), gurubashidestpos[0].GetPositionZ(), 7.0f, 0.0f, 0);
+                        me->GetMotionMaster()->MoveJump(gurubashidestpos[0].GetPositionX(), gurubashidestpos[0].GetPositionY(), gurubashidestpos[0].GetPositionZ(), 0.0f, 7.0f, 0.0f, 0);
                     break;
                 case NPC_RISEN_DRAKKARI_CHAMPION:
                 case NPC_RISEN_DRAKKARI_WARRIOR:
                     switch (data)
                     {
                     case 1:
-                        me->GetMotionMaster()->MoveJump(drakkaridestpos[1].GetPositionX(), drakkaridestpos[1].GetPositionY(), drakkaridestpos[1].GetPositionZ(), 7.0f, 0.0f, 1);
+                        me->GetMotionMaster()->MoveJump(drakkaridestpos[1].GetPositionX(), drakkaridestpos[1].GetPositionY(), drakkaridestpos[1].GetPositionZ(), 0.0f, 7.0f, 0.0f, 1);
                         break;
                     case 2:
-                        me->GetMotionMaster()->MoveJump(drakkaridestpos[2].GetPositionX(), drakkaridestpos[2].GetPositionY(), drakkaridestpos[2].GetPositionZ(), 7.0f, 0.0f, 2);
+                        me->GetMotionMaster()->MoveJump(drakkaridestpos[2].GetPositionX(), drakkaridestpos[2].GetPositionY(), drakkaridestpos[2].GetPositionZ(), 0.0f, 7.0f, 0.0f, 2);
                         break;
                     }
                     break;
@@ -923,10 +918,10 @@ public:
                     switch (data)
                     {
                     case 1:
-                        me->GetMotionMaster()->MoveJump(amanidestpos[1].GetPositionX(), amanidestpos[1].GetPositionY(), amanidestpos[1].GetPositionZ(), 7.0f, 0.0f, 1);
+                        me->GetMotionMaster()->MoveJump(amanidestpos[1].GetPositionX(), amanidestpos[1].GetPositionY(), amanidestpos[1].GetPositionZ(), 0.0f, 7.0f, 0.0f, 1);
                         break;
                     case 2:
-                        me->GetMotionMaster()->MoveJump(amanidestpos[2].GetPositionX(), amanidestpos[2].GetPositionY(), amanidestpos[2].GetPositionZ(), 7.0f, 0.0f, 1);
+                        me->GetMotionMaster()->MoveJump(amanidestpos[2].GetPositionX(), amanidestpos[2].GetPositionY(), amanidestpos[2].GetPositionZ(), 0.0f, 7.0f, 0.0f, 1);
                         break;
                     }
                     break;

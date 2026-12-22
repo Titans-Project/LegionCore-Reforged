@@ -1,3 +1,11 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+////////////////////////////////////////////
+
 #include "antorus.h"
 #include "AreaTriggerAI.h"
 
@@ -507,7 +515,7 @@ struct boss_coven_shivarres_generic : ScriptedAI
                 me->SetDisableGravity(true);
                 me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE);
                 me->RemoveAurasAllDots();
-                me->GetMotionMaster()->MoveJump(-12584.68f, -2819.42f, 2498.038f, 25.0f, 15.0f, ACTION_THURAYA_JUMP, 3.15f);
+                me->GetMotionMaster()->MoveJump(-12584.68f, -2819.42f, 2498.038f, 3.15f, 25.0f, 15.0f, ACTION_THURAYA_JUMP, true);
             });
         }
     }
@@ -704,7 +712,7 @@ struct boss_coven_shivarres_generic : ScriptedAI
 
                         me->AddDelayedCombat(2000, [this] () -> void
                         {
-                            me->GetMotionMaster()->MoveJump(-12634.5f, -2819.86f, 2475.45f, 25.0f, 15.0f, ACTION_TORMENT_END);
+                            me->GetMotionMaster()->MoveJump(-12634.5f, -2819.86f, 2475.45f, 0.0f, 25.0f, 15.0f, ACTION_TORMENT_END);
                         });
                     }
                 }

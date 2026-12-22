@@ -786,7 +786,7 @@ class spell_repentance_pull_player : public SpellScript
         float z = caster->GetBaseMap()->GetHeight(x, y, MAX_HEIGHT);
         float speedZ = (float)(GetSpellInfo()->Effects[effIndex]->CalcValue() / 10);
         float speedXY = (float)(GetSpellInfo()->Effects[effIndex]->MiscValue / 10);
-        target->GetMotionMaster()->MoveJump(x, y, z, speedXY, speedZ);
+        target->GetMotionMaster()->MoveJump(x, y, z, 0.0f, speedXY, speedZ);
     }
 
     void Register() override

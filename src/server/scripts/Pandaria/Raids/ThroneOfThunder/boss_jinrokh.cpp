@@ -1,20 +1,15 @@
-/*
- * Copyright (C) 2008-2012 TrinityCore <http://www.trinitycore.org/>
- * Copyright (C) 2006-2009 ScriptDev2 <https://scriptdev2.svn.sourceforge.net/>
- *
- * This program is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation; either version 2 of the License, or (at your
- * option) any later version.
- *
- * This program is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
- * more details.
- *
- * You should have received a copy of the GNU General Public License along
- * with this program. If not, see <http://www.gnu.org/licenses/>.
- */
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///   Copyright 2008-2012 TrinityCore    ///
+///    <http://www.trinitycore.org/>     ///
+///    Copyright 2006-2009 ScriptDev2    ///
+///                                      ///
+////////////////////////////////////////////
 
 #include "throne_of_thunder.h"
 
@@ -793,7 +788,7 @@ public:
                                     GetTarget()->CastSpell(GetTarget(), SPELL_THUNDERING_THROW_STUN, true);
                                     go->SetGoState(GO_STATE_ACTIVE);
                                     uint8 num = GetFontNum(go->GetEntry());
-                                    GetTarget()->GetMotionMaster()->MoveJump(jumpdestpos[num].GetPositionX(), jumpdestpos[num].GetPositionY(), jumpdestpos[num].GetPositionZ(), 35.0f, 15.0f, 137161);
+                                    GetTarget()->GetMotionMaster()->MoveJump(jumpdestpos[num].GetPositionX(), jumpdestpos[num].GetPositionY(), jumpdestpos[num].GetPositionZ(), 0.0f, 35.0f, 15.0f, 137161);
                                     jinrokh->SummonCreature(NPC_MOGU_FONT, fontspos[num].GetPositionX(), fontspos[num].GetPositionY(), fontspos[num].GetPositionZ(), fontspos[num].GetOrientation(), TEMPSUMMON_TIMED_DESPAWN, 50000);
                                     break;
                                 }

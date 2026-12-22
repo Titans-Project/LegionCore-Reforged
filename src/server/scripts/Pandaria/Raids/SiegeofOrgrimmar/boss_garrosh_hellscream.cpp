@@ -1363,7 +1363,7 @@ public:
                 float x, y;
                 DoCast(me, SPELL_IRON_STAR_IMPACT_AT, true);
                 GetPositionWithDistInOrientation(me, 200.0f, me->GetOrientation(), x, y);
-                me->GetMotionMaster()->MoveJump(x, y, -317.4815f, 25.0f, 0.0f, 1);
+                me->GetMotionMaster()->MoveJump(x, y, -317.4815f, 0.0f, 25.0f, 0.0f, 1);
             }
         }
 
@@ -1391,7 +1391,7 @@ public:
                     float x, y;
                     DoCast(me, SPELL_IRON_STAR_IMPACT_AT, true);
                     GetPositionWithDistInOrientation(me, 200.0f, me->GetOrientation(), x, y);
-                    me->GetMotionMaster()->MoveJump(x, y, -317.4815f, 25.0f, 0.0f, 1);
+                    me->GetMotionMaster()->MoveJump(x, y, -317.4815f, 0.0f, 25.0f, 0.0f, 1);
                 }
             }
         }

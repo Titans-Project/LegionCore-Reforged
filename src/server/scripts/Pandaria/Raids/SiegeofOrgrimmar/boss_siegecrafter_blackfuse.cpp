@@ -1,20 +1,15 @@
-/*
- * Copyright (C) 2008-2012 TrinityCore <http://www.trinitycore.org/>
- * Copyright (C) 2006-2009 ScriptDev2 <https://scriptdev2.svn.sourceforge.net/>
- *
- * This program is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation; either version 2 of the License, or (at your
- * option) any later version.
- *
- * This program is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
- * more details.
- *
- * You should have received a copy of the GNU General Public License along
- * with this program. If not, see <http://www.gnu.org/licenses/>.
- */
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///   Copyright 2008-2012 TrinityCore    ///
+///    <http://www.trinitycore.org/>     ///
+///    Copyright 2006-2009 ScriptDev2    ///
+///                                      ///
+////////////////////////////////////////////
 
 #include "siege_of_orgrimmar.h"
 #include "PlayerDefines.h"
@@ -361,7 +356,7 @@ public:
         {
             for (uint8 n = 1; n < 4; n++)
                 if (Creature* weapon = me->SummonCreature(wavearray[wavecount][n], spawnweaponpos[n - 1]))
-                    weapon->GetMotionMaster()->MoveJump(destpos.GetPositionX(), destpos.GetPositionY(), destpos.GetPositionZ(), 8.0f, 0.0f, 0);
+                    weapon->GetMotionMaster()->MoveJump(destpos.GetPositionX(), destpos.GetPositionY(), destpos.GetPositionZ(), 0.0f, 8.0f, 0.0f, 0);
             me->MonsterTextEmote("New Weapons Spawn on Conveyor", ObjectGuid::Empty, true);
             weaponwavecount = weaponwavecount >= 5 ? 0 : ++weaponwavecount;
         }
@@ -781,7 +776,7 @@ public:
                 {
                     float x, y;
                     GetPositionWithDistInOrientation(me, 100.0f, me->GetOrientation(), x, y);
-                    me->GetMotionMaster()->MoveJump(x, y, me->GetPositionZ(), sbspeed, 0, 5);
+                    me->GetMotionMaster()->MoveJump(x, y, me->GetPositionZ(), 0.0f, sbspeed, 0, 5);
                 }
                 break;
                 case EVENT_LAUNCH_BACK:
@@ -1355,7 +1350,7 @@ public:
                     switch (me->GetEntry())
                     {
                     case NPC_BLACKFUSE_CRAWLER_MINE:
-                        me->GetMotionMaster()->MoveJump(cmdestpos.GetPositionX(), cmdestpos.GetPositionY(), cmdestpos.GetPositionZ(), 20.0f, 20.0f, 3);
+                        me->GetMotionMaster()->MoveJump(cmdestpos.GetPositionX(), cmdestpos.GetPositionY(), cmdestpos.GetPositionZ(), 0.0f, 20.0f, 20.0f, 3);
                         break;
                     case NPC_ACTIVATED_LASER_TURRET:
                         StartDisentegrationLaser();
@@ -2066,7 +2061,7 @@ public:
                     {
                         plr->SetFlag(PLAYER_FIELD_PLAYER_FLAGS, PLAYER_ALLOW_ONLY_ABILITY);
                         plr->RemoveAurasDueToSpell(SPELL_ON_CONVEYOR);
-                        plr->GetMotionMaster()->MoveJump(1983.22f, -5559.18f, -309.3264f, 20.0f, 20.0f, 145351);
+                        plr->GetMotionMaster()->MoveJump(1983.22f, -5559.18f, -309.3264f, 0.0f, 20.0f, 20.0f, 145351);
                     }
                     else if (plr->getClass() != CLASS_HUNTER && plr->getClass() != CLASS_MONK && plr->HasAura(SPELL_PATTERN_RECOGNITION))
                     {
@@ -2076,7 +2071,7 @@ public:
                             {
                                 plr->SetFlag(PLAYER_FIELD_PLAYER_FLAGS, PLAYER_ALLOW_ONLY_ABILITY);
                                 plr->RemoveAurasDueToSpell(SPELL_ON_CONVEYOR);
-                                plr->GetMotionMaster()->MoveJump(1983.22f, -5559.18f, -309.3264f, 20.0f, 20.0f, 145351);
+                                plr->GetMotionMaster()->MoveJump(1983.22f, -5559.18f, -309.3264f, 0.0f, 20.0f, 20.0f, 145351);
                             }
                         }
                     }
