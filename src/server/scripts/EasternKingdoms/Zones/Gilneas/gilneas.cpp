@@ -13,8 +13,10 @@
 #include "ScriptedEscortAI.h"
 #include "Vehicle.h"
 #include "CharmInfo.h"
+#include "CombatAI.h"
 #include "DB2Stores.h"
 #include "MoveSplineInit.h"
+#include "PassiveAI.h"
 #include "SmartScriptMgr.h"
 #include "TaskScheduler.h"
 #include "QuestData.h"
@@ -3130,6 +3132,279 @@ public:
 };
 
 /*######
+## npc_forsaken_catapult_duskhaven (36283)
+## During the invasion the Forsaken Machinist seated in each catapult keeps throwing fiery boulders into the fields; the
+## players near an impact feel the ground shake. Once he is killed the catapult can be boarded (Two By Sea), until another
+## machinist takes over.
+######*/
+
+enum ForsakenCatapultDuskhaven
+{
+    NPC_FORSAKEN_CATAPULT_DUSKHAVEN = 36283,
+    NPC_FORSAKEN_MACHINIST          = 36292,
+    NPC_CATAPULT_IMPACT_TRIGGER     = 36198,   // Generic Trigger LAB - Multiphase (Ground)
+    SPELL_CATAPULT_FIERY_BOULDER    = 68591,
+    SPELL_IMPACT_CAMERA_SHAKE       = 149052,  // General - Camera Shake: Large Explosion - Only Seen By Caster
+    SPELL_LAUNCH_NO_FALL_DAMAGE     = 66251,
+    SEAT_CATAPULT_BUCKET            = 1,
+};
+
+// the bucket, from the position of the catapult (vehicle_attachment_offset)
+static float constexpr CatapultBucketX = -1.2f;
+static float constexpr CatapultBucketZ = 5.93f;
+
+class npc_forsaken_catapult_duskhaven : public CreatureScript
+{
+public:
+    npc_forsaken_catapult_duskhaven() : CreatureScript("npc_forsaken_catapult_duskhaven") { }
+
+    struct npc_forsaken_catapult_duskhavenAI : public VehicleAI
+    {
+        npc_forsaken_catapult_duskhavenAI(Creature* creature) : VehicleAI(creature) { }
+
+        uint32 fireTimer = urand(3000, 12000);
+        uint32 newMachinistTimer = 60000;
+        ObjectGuid machinistGuid;
+        ObjectGuid impactGuid;
+        bool leftBucket = false;
+
+        ObjectGuid GetGUID(int32 /*id*/) override { return impactGuid; }
+
+        void PassengerBoarded(Unit* passenger, int8 seatId, bool apply) override
+        {
+            newMachinistTimer = 60000;
+            leftBucket = !apply && seatId == SEAT_CATAPULT_BUCKET;
+            if (passenger->GetEntry() != NPC_FORSAKEN_MACHINIST)
+                return;
+
+            // the machinist has to be killed before the catapult can be taken
+            machinistGuid = apply ? passenger->GetGUID() : ObjectGuid::Empty;
+            if (apply)
+                me->RemoveFlag(UNIT_FIELD_NPC_FLAGS, UNIT_NPC_FLAG_SPELLCLICK);
+            else
+                me->SetFlag(UNIT_FIELD_NPC_FLAGS, UNIT_NPC_FLAG_SPELLCLICK);
+        }
+
+        // a player thrown by the catapult leaves from the bucket, not from the ground
+        void CalcExitVehiclePos(Position& pos) override
+        {
+            if (!leftBucket)
+                return;
+
+            leftBucket = false;
+            pos.m_positionX += std::cos(me->GetOrientation()) * CatapultBucketX;
+            pos.m_positionY += std::sin(me->GetOrientation()) * CatapultBucketX;
+            pos.m_positionZ += CatapultBucketZ;
+        }
+
+        bool IsEmpty() const
+        {
+            if (Vehicle* vehicle = me->GetVehicleKit())
+                for (auto const& seat : vehicle->Seats)
+                    if (!seat.second.Passenger.Guid.IsEmpty())
+                        return false;
+            return true;
+        }
+
+        void Fire()
+        {
+            std::list<Player*> players;
+            me->GetPlayerListInGrid(players, 100.0f);
+            if (players.empty())
+                return;
+
+            float const angle = me->GetOrientation() + frand(-0.3f, 0.3f);
+            float const dist = frand(30.0f, 60.0f);
+            float x = me->GetPositionX() + dist * std::cos(angle);
+            float y = me->GetPositionY() + dist * std::sin(angle);
+            float z = me->GetPositionZ();
+            me->UpdateGroundPositionZ(x, y, z);
+
+            if (TempSummon* impact = me->SummonCreature(NPC_CATAPULT_IMPACT_TRIGGER, x, y, z, 0.0f, TEMPSUMMON_TIMED_DESPAWN, 10000))
+            {
+                impactGuid = impact->GetGUID();
+                me->CastSpell(impact, SPELL_CATAPULT_FIERY_BOULDER, true);
+            }
+        }
+
+        void UpdateAI(uint32 diff) override
+        {
+            VehicleAI::UpdateAI(diff);
+
+            if (!me->IsAlive())
+                return;
+
+            if (Creature* machinist = ObjectAccessor::GetCreature(*me, machinistGuid))
+            {
+                if (fireTimer > diff)
+                {
+                    fireTimer -= diff;
+                    return;
+                }
+                fireTimer = urand(10000, 16000);
+
+                if (machinist->IsAlive())
+                    Fire();
+                return;
+            }
+
+            if (!IsEmpty())
+                return;
+
+            if (newMachinistTimer > diff)
+            {
+                newMachinistTimer -= diff;
+                return;
+            }
+            newMachinistTimer = 60000;
+
+            // a player may have driven or turned it
+            Position const home = me->GetHomePosition();
+            if (me->GetExactDist(&home) > 0.5f || std::fabs(me->GetOrientation() - home.GetOrientation()) > 0.05f)
+                me->NearTeleportTo(home);
+
+            if (Vehicle* vehicle = me->GetVehicleKit())
+                vehicle->InstallAllAccessories(true);
+        }
+    };
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_forsaken_catapult_duskhavenAI(creature);
+    }
+};
+
+/*######
+## npc_forsaken_machinist_duskhaven (36292)
+## Busy at the controls of his catapult, he never fights; the first blow of a player kills him.
+######*/
+
+class npc_forsaken_machinist_duskhaven : public CreatureScript
+{
+public:
+    npc_forsaken_machinist_duskhaven() : CreatureScript("npc_forsaken_machinist_duskhaven") { }
+
+    struct npc_forsaken_machinist_duskhavenAI : public NullCreatureAI
+    {
+        npc_forsaken_machinist_duskhavenAI(Creature* creature) : NullCreatureAI(creature)
+        {
+            me->SetReactState(REACT_PASSIVE);
+        }
+
+        void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType /*dmgType*/) override
+        {
+            // twice his health as the attacker sees it: a rounding of the level scaling must not leave him alive
+            if (damage && attacker && attacker->GetCharmerOrOwnerPlayerOrPlayerItself())
+                damage = std::max(damage, uint32(me->GetHealth(attacker) * 2 + 1));
+        }
+
+        void UpdateAI(uint32 /*diff*/) override
+        {
+            // a blow that missed
+            if (me->isInCombat())
+            {
+                me->DeleteThreatList();
+                me->CombatStop(true);
+            }
+        }
+    };
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_forsaken_machinist_duskhavenAI(creature);
+    }
+};
+
+// Launch (68659): the player is moved into the bucket of the catapult (96114), then thrown at the aimed point.
+class spell_gilneas_catapult_launch : public SpellScriptLoader
+{
+public:
+    spell_gilneas_catapult_launch() : SpellScriptLoader("spell_gilneas_catapult_launch") { }
+
+    class spell_gilneas_catapult_launch_SpellScript : public SpellScript
+    {
+        PrepareSpellScript(spell_gilneas_catapult_launch_SpellScript);
+
+        void HandlePassenger(SpellEffIndex /*effIndex*/)
+        {
+            Player* player = GetHitPlayer();
+            WorldLocation const* dest = GetExplTargetDest();
+            if (!player || !dest)
+                return;
+
+            Position const target = dest->GetPosition();
+            player->AddDelayedEvent(1500, [player, target]() -> void
+            {
+                // left the catapult in the meantime
+                Unit* catapult = player->GetVehicleBase();
+                if (!player->IsAlive() || !catapult || catapult->GetEntry() != NPC_FORSAKEN_CATAPULT_DUSKHAVEN)
+                    return;
+
+                player->AddAura(SPELL_LAUNCH_NO_FALL_DAMAGE, player);
+                player->ExitVehicle();
+
+                // thrown at 45 degrees: the flight lasts sqrt(2 * distance / gravity)
+                float const dist = std::max(player->GetExactDist(&target), 5.0f);
+                float const time = std::sqrt(2.0f * dist / float(Movement::gravity));
+                player->GetMotionMaster()->MoveJump(target.GetPositionX(), target.GetPositionY(), target.GetPositionZ(), 0.0f, dist / time, float(Movement::gravity) * time / 2.0f);
+            });
+        }
+
+        void Register() override
+        {
+            OnEffectHitTarget += SpellEffectFn(spell_gilneas_catapult_launch_SpellScript::HandlePassenger, EFFECT_1, SPELL_EFFECT_FORCE_CAST);
+        }
+    };
+
+    SpellScript* GetSpellScript() const override
+    {
+        return new spell_gilneas_catapult_launch_SpellScript();
+    }
+};
+
+// Fiery Boulder (68591): only the impact point chosen by the catapult is hit; the players near it feel the impact.
+class spell_gilneas_catapult_fiery_boulder : public SpellScriptLoader
+{
+public:
+    spell_gilneas_catapult_fiery_boulder() : SpellScriptLoader("spell_gilneas_catapult_fiery_boulder") { }
+
+    class spell_gilneas_catapult_fiery_boulder_SpellScript : public SpellScript
+    {
+        PrepareSpellScript(spell_gilneas_catapult_fiery_boulder_SpellScript);
+
+        void FilterTargets(std::list<WorldObject*>& targets)
+        {
+            Creature* catapult = GetCaster() ? GetCaster()->ToCreature() : nullptr;
+            ObjectGuid const impact = catapult && catapult->IsAIEnabled ? catapult->AI()->GetGUID(0) : ObjectGuid::Empty;
+            targets.remove_if([impact](WorldObject* target) { return target->GetGUID() != impact; });
+        }
+
+        void HandleImpact(SpellEffIndex /*effIndex*/)
+        {
+            Unit* impact = GetHitUnit();
+            if (!impact)
+                return;
+
+            std::list<Player*> players;
+            impact->GetPlayerListInGrid(players, 12.0f);
+            for (Player* player : players)
+                player->CastSpell(player, SPELL_IMPACT_CAMERA_SHAKE, true);
+        }
+
+        void Register() override
+        {
+            OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_gilneas_catapult_fiery_boulder_SpellScript::FilterTargets, EFFECT_0, TARGET_UNIT_SRC_AREA_ENTRY);
+            OnEffectHitTarget += SpellEffectFn(spell_gilneas_catapult_fiery_boulder_SpellScript::HandleImpact, EFFECT_0, SPELL_EFFECT_DUMMY);
+        }
+    };
+
+    SpellScript* GetSpellScript() const override
+    {
+        return new spell_gilneas_catapult_fiery_boulder_SpellScript();
+    }
+};
+
+/*######
 ## npc_lord_godfrey_p4_8
 ######*/
 
@@ -3853,7 +4128,7 @@ struct npc_gilneas_children : public ScriptedAI
 
 /*######
 ## npc_drowning_watchman (quest 14395 "Gasping for Breath")
-## Spellclick 68735 puts the watchman on the player's back; standing on dry land with him gives credit 36450.
+## Spellclick 68735 puts the watchman on the player's shoulder; standing ashore with him gives credit 36450.
 ######*/
 
 enum GaspingForBreath
@@ -3905,22 +4180,25 @@ struct npc_drowning_watchman : public ScriptedAI
         _carrierGuid = caster->GetGUID();
         _carriedMs = 0;
         me->RemoveFlag(UNIT_FIELD_NPC_FLAGS, UNIT_NPC_FLAG_SPELLCLICK);
-        me->RemoveAurasDueToSpell(SPELL_DROWNING);
 
-        // The clicker's vehicle kit comes from the same cast: board a moment later.
-        _scheduler.Schedule(Milliseconds(300), [this](TaskContext /*context*/)
+        // The clicker's vehicle kit comes from the same cast: board as soon as it is there. He keeps drowning until he is
+        // on the player's shoulder, otherwise he stands upright in the water first.
+        _scheduler.Schedule(Milliseconds(1), [this](TaskContext context)
         {
             Player* carrier = ObjectAccessor::GetPlayer(*me, _carrierGuid);
             if (!carrier)
+                return; // CheckShore sends him back
+
+            if (me->GetVehicleBase() == carrier)
             {
-                me->DespawnOrUnsummon(1000);
+                me->RemoveAurasDueToSpell(SPELL_DROWNING);
                 return;
             }
 
-            if (carrier->GetVehicleKit())
+            if (carrier->GetVehicleKit() && !carrier->HasAura(SPELL_WATCHMAN_RIDE_VEHICLE, me->GetGUID()))
                 me->EnterVehicle(carrier);
-            else
-                me->CastSpell(carrier, SPELL_WATCHMAN_RIDE_VEHICLE, true);
+
+            context.Repeat(Milliseconds(100));
         });
 
         _scheduler.Schedule(Seconds(1), [this](TaskContext context)
@@ -3929,6 +4207,13 @@ struct npc_drowning_watchman : public ScriptedAI
             if (!_saved && !_carrierGuid.IsEmpty())
                 context.Repeat(Seconds(1));
         });
+    }
+
+    // The land has sunk for the player (terrain of map 655), but the server still has the land of map 654 where he swims:
+    // IsInWater() is false there. The sea level is 0.
+    static bool IsAshore(Player const* carrier)
+    {
+        return carrier->GetPositionZ() > 0.2f && !carrier->HasUnitMovementFlag(MOVEMENTFLAG_SWIMMING) && !carrier->IsFalling();
     }
 
     void CheckShore()
@@ -3950,8 +4235,7 @@ struct npc_drowning_watchman : public ScriptedAI
             return;
         }
 
-        // On the shore: the carrier stands out of the water.
-        if (_carriedMs >= 2000 && !carrier->IsInWater())
+        if (_carriedMs >= 2000 && IsAshore(carrier))
         {
             _saved = true;
             carrier->KilledMonsterCredit(NPC_DROWNING_WATCHMAN_CREDIT);
@@ -3976,9 +4260,211 @@ private:
 };
 
 /*######
+## Quest 14401 "Grandma's Cat": clicking Chance 36459 brings Lucius the Cruel 36461. He cannot be attacked until he has
+## knelt down and taken the cat. Grandma Wahl comes to its rescue as a worgen (36462), then runs off before anyone recognizes her. The cat is looted from Lucius.
+######*/
+
+enum GrandmasCat
+{
+    QUEST_GRANDMAS_CAT          = 14401,
+    NPC_LUCIUS_THE_CRUEL        = 36461,
+    NPC_GRANDMA_WAHL_WORGEN     = 36462,
+    SAY_LUCIUS_TAKES_THE_CAT    = 0,
+    YELL_GRANDMA_MY_KITTY       = 0,
+    POINT_GRANDMA_GONE          = 1,
+    POINT_LUCIUS_AT_THE_CAT     = 2,
+    ACTION_GRANDMA_LEAVES       = 1
+};
+
+static Position const LuciusBesideTheCat = { -2105.18f, 2333.69f, 7.35f, 0.0f };   // in front of the rock
+static Position const GrandmaWahlHouse = { -2121.36f, 2420.81f, 0.0f, 0.0f };
+
+struct npc_lucius_the_cruel : public ScriptedAI
+{
+    npc_lucius_the_cruel(Creature* creature) : ScriptedAI(creature) { }
+
+    void IsSummonedBy(Unit* summoner) override
+    {
+        _catGuid = summoner->GetGUID();
+        me->SetReactState(REACT_PASSIVE);
+        me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
+        me->SetWalk(false);
+
+        me->GetMotionMaster()->MovePoint(POINT_LUCIUS_AT_THE_CAT, LuciusBesideTheCat);
+        // should the way be blocked
+        _scheduler.Schedule(Seconds(6), [this](TaskContext /*context*/) { TakeTheCat(); });
+    }
+
+    void MovementInform(uint32 type, uint32 id) override
+    {
+        if (type == POINT_MOTION_TYPE && id == POINT_LUCIUS_AT_THE_CAT)
+            TakeTheCat();
+    }
+
+    void EnterCombat(Unit* /*who*/) override
+    {
+        _scheduler.Schedule(Seconds(3), [this](TaskContext /*context*/)
+        {
+            // she comes from her house
+            Position const pos = me->GetFirstCollisionPosition(15.0f, me->GetAngle(&GrandmaWahlHouse) - me->GetOrientation());
+            if (Creature* grandma = me->SummonCreature(NPC_GRANDMA_WAHL_WORGEN, pos, TEMPSUMMON_TIMED_DESPAWN, 90000))
+                _grandmaGuid = grandma->GetGUID();
+        });
+    }
+
+    // her blows are only for show (1 to 3), the kill and the loot stay the player's
+    void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType /*dmgType*/) override
+    {
+        if (!attacker || attacker->GetEntry() != NPC_GRANDMA_WAHL_WORGEN)
+            return;
+
+        damage = std::min<uint32>(damage, urand(1, 3));
+        if (damage >= me->GetHealth())
+            damage = 0;
+    }
+
+    void JustDied(Unit* /*killer*/) override
+    {
+        SendGrandmaAway();
+    }
+
+    void EnterEvadeMode() override
+    {
+        SendGrandmaAway();
+        me->DespawnOrUnsummon();
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        _scheduler.Update(diff);
+        if (_catTaken && UpdateVictim())
+            DoMeleeAttackIfReady();
+    }
+
+private:
+    Player* FindRescuer() const
+    {
+        std::list<Player*> players;
+        me->GetPlayerListInGrid(players, 40.0f);
+        Player* nearest = nullptr;
+        for (Player* player : players)
+            if (player->IsAlive() && player->GetQuestStatus(QUEST_GRANDMAS_CAT) == QUEST_STATUS_INCOMPLETE)
+                if (!nearest || me->GetDistance(player) < me->GetDistance(nearest))
+                    nearest = player;
+        return nearest;
+    }
+
+    void TakeTheCat()
+    {
+        if (_takingTheCat)
+            return;
+        _takingTheCat = true;
+
+        if (Creature* cat = ObjectAccessor::GetCreature(*me, _catGuid))
+            me->SetFacingToObject(cat);
+
+        // the line makes him kneel down
+        Player* player = FindRescuer();
+        Talk(SAY_LUCIUS_TAKES_THE_CAT, player ? player->GetGUID() : ObjectGuid::Empty);
+        _scheduler.Schedule(Seconds(2), [this](TaskContext /*context*/)
+        {
+            if (Creature* cat = ObjectAccessor::GetCreature(*me, _catGuid))
+                cat->DespawnOrUnsummon();
+        });
+        _scheduler.Schedule(Seconds(4), [this](TaskContext /*context*/)
+        {
+            _catTaken = true;
+            me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
+            me->SetReactState(REACT_AGGRESSIVE);
+            if (Player* player = FindRescuer())
+                AttackStart(player);
+            else
+                me->DespawnOrUnsummon();
+        });
+    }
+
+    void SendGrandmaAway()
+    {
+        _scheduler.CancelAll();
+        if (Creature* grandma = ObjectAccessor::GetCreature(*me, _grandmaGuid))
+            if (grandma->IsAIEnabled)
+                grandma->AI()->DoAction(ACTION_GRANDMA_LEAVES);
+        _grandmaGuid.Clear();
+    }
+
+    TaskScheduler _scheduler;
+    ObjectGuid _catGuid;
+    ObjectGuid _grandmaGuid;
+    bool _takingTheCat = false;
+    bool _catTaken = false;
+};
+
+struct npc_grandma_wahl_worgen : public ScriptedAI
+{
+    npc_grandma_wahl_worgen(Creature* creature) : ScriptedAI(creature) { }
+
+    void IsSummonedBy(Unit* summoner) override
+    {
+        Talk(YELL_GRANDMA_MY_KITTY);
+        AttackStart(summoner);
+    }
+
+    // nobody else is her business
+    void MoveInLineOfSight(Unit* /*who*/) override { }
+
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/) override
+    {
+        if (damage >= me->GetHealth())
+            damage = 0;
+    }
+
+    void DoAction(int32 const action) override
+    {
+        if (action != ACTION_GRANDMA_LEAVES || _leaving)
+            return;
+
+        _leaving = true;
+        me->SetReactState(REACT_PASSIVE);
+        me->AttackStop();
+        me->DeleteThreatList();
+        me->CombatStop(true);
+        _scheduler.Schedule(Seconds(2), [this](TaskContext /*context*/)
+        {
+            me->SetWalk(false);
+            Position const pos = me->GetFirstCollisionPosition(15.0f, me->GetAngle(&GrandmaWahlHouse) - me->GetOrientation());
+            me->GetMotionMaster()->MovePoint(POINT_GRANDMA_GONE, pos);
+            me->DespawnOrUnsummon(6000);
+        });
+    }
+
+    void MovementInform(uint32 type, uint32 id) override
+    {
+        if (type == POINT_MOTION_TYPE && id == POINT_GRANDMA_GONE)
+            me->DespawnOrUnsummon();
+    }
+
+    void EnterEvadeMode() override
+    {
+        DoAction(ACTION_GRANDMA_LEAVES);
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        _scheduler.Update(diff);
+        if (!_leaving && UpdateVictim())
+            DoMeleeAttackIfReady();
+    }
+
+private:
+    TaskScheduler _scheduler;
+    bool _leaving = false;
+};
+
+/*######
 ## Quest 24438 "Exodus": the stagecoach from Greymane Manor to Stormglen Village.
 ## Talking to the Stagecoach Carriage 44928 (quest complete) summons a Stagecoach Harness 43336 that carries
-## a carriage 44928 (seat 2); the carriage seats the player (seat 1) and the harness follows script_waypoint 43336.
+## a carriage 44928 (seat 2); the carriage seats the player (seat 1) and the harness follows the waypoints 43336 in one curve.
+## The stagecoach that waits at the manor is hidden from the traveller, who would see it stay behind his own.
 ######*/
 
 enum Exodus
@@ -3991,21 +4477,69 @@ enum Exodus
     SEAT_CARRIAGE_IN_HARNESS    = 2,
     SEAT_PLAYER_IN_CARRIAGE     = 1,
     SEAT_LORNA_IN_CARRIAGE      = 6,
-    EVENT_BOARD_HARNESS_OWNER   = 1
+    EVENT_BOARD_HARNESS_OWNER   = 1,
+    POINT_EXODUS_END            = 1,
+    NPC_OGRE_AMBUSHER           = 38762,
+    SPELL_OGRE_THROW_BOULDER    = 72768
 };
+
+Position const ExodusKingsGatePos   = { -1872.92f, 2073.58f, 89.15f, 0.0f };
+Position const ExodusAmbushPos      = { -2061.07f, 1905.41f, 73.95f, 0.0f };
+// where the boulders of the Ogre Ambushers land, on both sides of the road
+Position const ExodusBoulderPos[] =
+{
+    { -2089.52f, 1865.84f, 46.58f, 0.0f },
+    { -2098.61f, 1871.36f, 48.59f, 0.0f },
+    { -2104.57f, 1871.93f, 46.45f, 0.0f },
+    { -2108.03f, 1864.36f, 42.98f, 0.0f },
+    { -2103.84f, 1856.61f, 42.04f, 0.0f },
+    { -2100.35f, 1852.44f, 41.78f, 0.0f },
+    { -2128.10f, 1823.16f, 25.65f, 0.0f },
+    { -2146.15f, 1814.78f, 19.12f, 0.0f },
+    { -2192.87f, 1808.41f, 12.55f, 0.0f }
+};
+
+Position const ExodusStopPos        = { -2217.77f, 1809.60f, 11.78f, 0.0f };
+
+// a vehicle and everyone aboard, down to the passengers of the passengers
+static void SetStagecoachHiddenFor(Unit* unit, ObjectGuid const& playerGuid, bool hide)
+{
+    if (hide)
+        unit->AddToHideList(playerGuid);
+    else
+        unit->RemoveFromHideList(playerGuid);
+
+    if (Player* player = ObjectAccessor::GetPlayer(*unit, playerGuid))
+        player->UpdateVisibilityOf(unit);
+
+    if (Vehicle* kit = unit->GetVehicleKit())
+        for (int8 seat = 0; seat < MAX_VEHICLE_SEATS; ++seat)
+            if (Unit* passenger = kit->GetPassenger(seat))
+                SetStagecoachHiddenFor(passenger, playerGuid, hide);
+}
 
 class npc_stagecoach_carriage_exodus : public CreatureScript
 {
 public:
     npc_stagecoach_carriage_exodus() : CreatureScript("npc_stagecoach_carriage_exodus") { }
 
-    bool OnGossipHello(Player* player, Creature* /*creature*/) override
+    bool OnGossipHello(Player* player, Creature* creature) override
     {
         if (player->GetQuestStatus(QUEST_EXODUS) != QUEST_STATUS_COMPLETE || player->GetVehicleBase())
             return true;
 
         if (Creature* harness = player->FindNearestCreature(NPC_STAGECOACH_HARNESS, 30.0f, true))
-            player->SummonCreature(NPC_HARNESS_SUMMONED, *harness, TEMPSUMMON_MANUAL_DESPAWN, 600000);
+            if (player->SummonCreature(NPC_HARNESS_SUMMONED, *harness, TEMPSUMMON_MANUAL_DESPAWN, 600000))
+            {
+                // back for the next ride once the traveller is far away
+                ObjectGuid const playerGuid = player->GetGUID();
+                // at the manor the carriage stands behind the harness without being its passenger
+                for (Creature* part : { harness, creature })
+                {
+                    SetStagecoachHiddenFor(part, playerGuid, true);
+                    part->AddDelayedEvent(2 * MINUTE * IN_MILLISECONDS, [part, playerGuid]() -> void { SetStagecoachHiddenFor(part, playerGuid, false); });
+                }
+            }
         return true;
     }
 
@@ -4031,7 +4565,10 @@ public:
                 if (TempSummon* summon = harness->ToTempSummon())
                     if (Unit* owner = summon->GetSummoner())
                         if (owner->IsAlive() && owner->IsInWorld())
+                        {
+                            owner->RemoveAurasByType(SPELL_AURA_MOD_SHAPESHIFT);
                             owner->EnterVehicle(me, SEAT_PLAYER_IN_CARRIAGE);
+                        }
         }
     };
 
@@ -4046,29 +4583,31 @@ class npc_stagecoach_harness : public CreatureScript
 public:
     npc_stagecoach_harness() : CreatureScript("npc_stagecoach_harness") { }
 
-    struct npc_stagecoach_harnessAI : public npc_escortAI
+    struct npc_stagecoach_harnessAI : public ScriptedAI
     {
-        npc_stagecoach_harnessAI(Creature* creature) : npc_escortAI(creature) { }
+        npc_stagecoach_harnessAI(Creature* creature) : ScriptedAI(creature) { }
 
         void OnCharmed(bool /*apply*/) override { }
 
-        // The road runs through the Forsaken ambush (waypoints 24-28): the escort AI must not stop to fight it.
+        // The road runs through a Forsaken ambush: the stagecoach does not stop to fight it.
         void MoveInLineOfSight(Unit* /*who*/) override { }
         void AttackStart(Unit* /*who*/) override { }
         void EnterCombat(Unit* /*who*/) override { }
+        void EnterEvadeMode() override { }
 
         void IsSummonedBy(Unit* /*owner*/) override
         {
             me->SetReactState(REACT_PASSIVE);
             me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_NPC | UNIT_FLAG_IMMUNE_TO_PC);
-            Start(false, true, ObjectGuid::Empty, nullptr, false, false, true);
-            SetDespawnAtEnd(true);
 
             if (GameObject* gate = me->FindNearestGameObject(GO_EXODUS_FIRST_GATE, 80.0f))
                 gate->UseDoorOrButton(0, false, me);
 
             me->SetWalk(false);
             me->SetSpeed(MOVE_RUN, 1.34f, true);
+
+            // the horses, the carriage and the traveller take their seats first
+            _scheduler.Schedule(Seconds(1), [this](TaskContext /*context*/) { Ride(); });
         }
 
         Unit* GetCarriage() const
@@ -4076,31 +4615,113 @@ public:
             return me->GetVehicleKit() ? me->GetVehicleKit()->GetPassenger(SEAT_CARRIAGE_IN_HARNESS) : nullptr;
         }
 
-        void WaypointReached(uint32 pointId) override
+        Unit* GetCarriagePassenger(int8 seat) const
         {
-            switch (pointId)
+            Unit* carriage = GetCarriage();
+            return carriage && carriage->GetVehicleKit() ? carriage->GetVehicleKit()->GetPassenger(seat) : nullptr;
+        }
+
+        void Ride()
+        {
+            // the first point of a spline is the current position
+            Movement::PointsArray points;
+            points.push_back(G3D::Vector3(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ()));
+            if (WPPath* path = sSmartWaypointMgr->GetPath(NPC_HARNESS_SUMMONED))
+                // the path is an unordered map: read by point id, from 1
+                for (uint32 id = 1; id <= path->size(); ++id)
+                {
+                    auto node = path->find(id);
+                    if (node != path->end() && node->second)
+                        points.push_back(G3D::Vector3(node->second->x, node->second->y, node->second->z));
+                }
+
+            if (points.size() < 3)
             {
-                case 16:
+                Finish();
+                return;
+            }
+
+            Movement::MoveSplineInit init(*me);
+            init.MovebyPath(points);
+            init.SetSmooth();
+            init.SetUncompressed();
+            init.SetWalk(false);
+            me->GetMotionMaster()->LaunchMoveSpline(std::move(init), POINT_EXODUS_END);
+        }
+
+        void MovementInform(uint32 type, uint32 pointId) override
+        {
+            if (type == EFFECT_MOTION_TYPE && pointId == POINT_EXODUS_END)
+                Finish();
+        }
+
+        // one of the landing points around the stagecoach and just ahead of it
+        Position const* GetBoulderTarget() const
+        {
+            Position const ahead = me->GetNearPosition(15.0f, 0.0f);
+            std::vector<Position const*> around;
+            for (Position const& pos : ExodusBoulderPos)
+                if (pos.GetExactDist2d(&ahead) < 35.0f)
+                    around.push_back(&pos);
+            return around.empty() ? nullptr : around[urand(0, around.size() - 1)];
+        }
+
+        void Finish()
+        {
+            if (Unit* player = GetCarriagePassenger(SEAT_PLAYER_IN_CARRIAGE))
+                player->ExitVehicle();
+            me->DespawnOrUnsummon(1);
+        }
+
+        void UpdateAI(uint32 diff) override
+        {
+            _scheduler.Update(diff);
+
+            switch (_step)
+            {
+                case 0:
+                    if (me->GetExactDist2d(&ExodusKingsGatePos) > 35.0f)
+                        return;
                     if (GameObject* gate = me->FindNearestGameObject(GO_EXODUS_KINGS_GATE, 80.0f))
                         gate->UseDoorOrButton(0, false, me);
                     break;
-                case 24:
-                    if (Unit* carriage = GetCarriage())
-                        if (carriage->GetVehicleKit())
-                            if (Unit* lorna = carriage->GetVehicleKit()->GetPassenger(SEAT_LORNA_IN_CARRIAGE))
-                                if (Creature* lornaCreature = lorna->ToCreature())
-                                    lornaCreature->AI()->Talk(0);
+                case 1:
+                    if (me->GetExactDist2d(&ExodusAmbushPos) > 12.0f)
+                        return;
+                    if (Unit* lorna = GetCarriagePassenger(SEAT_LORNA_IN_CARRIAGE))
+                        if (Creature* lornaCreature = lorna->ToCreature())
+                            lornaCreature->AI()->Talk(0);
+                    _scheduler.Schedule(Milliseconds(500), [this](TaskContext context)
+                    {
+                        std::list<Creature*> ogres;
+                        me->GetCreatureListWithEntryInGrid(ogres, NPC_OGRE_AMBUSHER, 90.0f);
+                        // they stop once the stagecoach has left them behind
+                        ogres.remove_if([this](Creature* ogre) { return !me->HasInArc(float(M_PI), ogre); });
+                        if (ogres.empty())
+                            return;
+
+                        for (Creature* ogre : ogres)
+                            if (Position const* target = GetBoulderTarget())
+                                ogre->CastSpell(target->GetPositionX(), target->GetPositionY(), target->GetPositionZ(), SPELL_OGRE_THROW_BOULDER, true);
+
+                        context.Repeat(Milliseconds(1200), Milliseconds(1800));
+                    });
                     break;
-                case 30:
-                    if (Unit* carriage = GetCarriage())
-                        if (carriage->GetVehicleKit())
-                            if (Unit* player = carriage->GetVehicleKit()->GetPassenger(SEAT_PLAYER_IN_CARRIAGE))
-                                player->ExitVehicle();
+                case 2:
+                    if (me->GetExactDist2d(&ExodusStopPos) > 12.0f)
+                        return;
+                    if (Unit* player = GetCarriagePassenger(SEAT_PLAYER_IN_CARRIAGE))
+                        player->ExitVehicle();
                     break;
                 default:
-                    break;
+                    return;
             }
+            ++_step;
         }
+
+    private:
+        TaskScheduler _scheduler;
+        uint8 _step = 0;
     };
 
     CreatureAI* GetAI(Creature* creature) const override
@@ -4349,6 +4970,8 @@ struct npc_stout_mountain_horse : public ScriptedAI
             return;
 
         _started = true;
+        // nobody rides as a cat or a bear
+        who->RemoveAurasByType(SPELL_AURA_MOD_SHAPESHIFT);
         who->ToPlayer()->SetClientControl(me, false);
         _pathId = me->GetDistance2d(LordHewellPos.GetPositionX(), LordHewellPos.GetPositionY()) < 60.0f ? PATH_HEWELL_TO_LIVERY : PATH_DUSKHAVEN_TO_MANOR;
         // a copy: reloading the waypoints frees the path while the ride goes on
@@ -6053,7 +6676,10 @@ public:
         }
 
         if (Creature* flight = player->SummonCreature(NPC_ENDGAME_HIPPOGRYPH_FLIGHT, creature->GetPositionX(), creature->GetPositionY(), creature->GetPositionZ(), creature->GetOrientation(), TEMPSUMMON_MANUAL_DESPAWN))
+        {
+            player->RemoveAurasByType(SPELL_AURA_MOD_SHAPESHIFT);
             player->EnterVehicle(flight);
+        }
         return true;
     }
 };
@@ -6748,11 +7374,17 @@ void AddSC_gilneas()
     new npc_lord_godfrey_p4_8();
     new npc_commandeered_cannon();
     new npc_gilneas_city_guard_cannons();
+    new npc_forsaken_catapult_duskhaven();
+    new npc_forsaken_machinist_duskhaven();
+    new spell_gilneas_catapult_launch();
+    new spell_gilneas_catapult_fiery_boulder();
     new npc_bloodfang_stalker_c1();
     new npc_gilnean_crow();
     new npc_captured_riding_bat();
     RegisterCreatureAI(npc_gilneas_children);
     RegisterCreatureAI(npc_drowning_watchman);
+    RegisterCreatureAI(npc_lucius_the_cruel);
+    RegisterCreatureAI(npc_grandma_wahl_worgen);
     new npc_stagecoach_carriage_exodus();
     new npc_stagecoach_harness();
     RegisterCreatureAI(npc_crash_survivor);

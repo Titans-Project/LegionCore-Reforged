@@ -29,6 +29,9 @@
 #include "Player.h"
 #include "Battleground.h"
 
+// Forsaken Catapult 36283 (Gilneas, Two By Sea)
+static uint32 constexpr VEHICLE_SEAT_FORSAKEN_CATAPULT_BUCKET = 5888;
+
 Vehicle::Vehicle(Unit* unit, VehicleEntry const* vehInfo, uint32 creatureEntry, uint32 recAura) :
     UsableSeatNum(0), _me(unit), _vehicleInfo(vehInfo), _creatureEntry(creatureEntry), _status(STATUS_NONE),
     _recAura(recAura), _isBeingDismissed(false), _passengersSpawnedByAI(false), _canBeCastedByPassengers(false),
@@ -1107,6 +1110,11 @@ bool VehicleJoinEvent::Execute(uint64, uint32)
         Passenger->m_movementInfo.transport.Pos.m_positionY = 0.0f;
         Passenger->m_movementInfo.transport.Pos.m_positionZ = 30.0f;
         break;
+    case VEHICLE_SEAT_FORSAKEN_CATAPULT_BUCKET:
+        // the passenger climbs from the controls
+        if (VehicleAttachmentOffset const* controls = sObjectMgr->GetVehicleAttachmentOffset(vehicle, 0))
+            Passenger->m_movementInfo.transport.Pos.Relocate(controls->Pos);
+        break;
     default:
         break;
     }
@@ -1136,7 +1144,9 @@ bool VehicleJoinEvent::Execute(uint64, uint32)
 
     Position offset(veSeat->AttachmentOffset.X, veSeat->AttachmentOffset.Y, veSeat->AttachmentOffset.Z);
 
-    if (offset.m_positionX == 0.0f && offset.m_positionY == 0.0f && offset.m_positionZ == 0.0f)
+    // the offset of the bucket is counted from its attachment point on the model, not from the vehicle: without the one of the
+    // database the passenger lies on the ground, under the catapult
+    if ((offset.m_positionX == 0.0f && offset.m_positionY == 0.0f && offset.m_positionZ == 0.0f) || veSeat->ID == VEHICLE_SEAT_FORSAKEN_CATAPULT_BUCKET)
         if (VehicleAttachmentOffset const* attachmentOffset = sObjectMgr->GetVehicleAttachmentOffset(vehicle, Seat->first))
             offset = attachmentOffset->Pos;
 
