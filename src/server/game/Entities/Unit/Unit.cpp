@@ -27027,6 +27027,18 @@ void Unit::GenerateLoot(Creature* creature, Player* anyLooter)
     loot->objType = 1;
     loot->isOnlyQuest = isPersonalGroup;
     loot->FillLoot(lootid, LootTemplates_Creature, anyLooter, false, false, creature);
+
+    // the quest items are not part of the personal loot: without money nor ordinary item beside them, nobody could open the corpse
+    if (isPersonalGroup)
+    {
+        GuidSet looters = *creature->GetSaveThreatList();
+        looters.insert(anyLooter->GetGUID());
+        for (ObjectGuid const& guid : looters)
+            if (!creature->HasInLootList(guid))
+                if (Player* looter = ObjectAccessor::GetPlayer(*creature, guid))
+                    if (loot->hasItemFor(looter))
+                        creature->AddToLootList(guid);
+    }
 }
 
 void Unit::TargetsWhoHasMyAuras(std::list<Unit*>& targetList, std::vector<uint32>& auraList)
