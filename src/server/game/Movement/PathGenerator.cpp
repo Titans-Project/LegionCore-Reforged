@@ -784,6 +784,41 @@ void PathGenerator::BuildShortcut()
     _type = PATHFIND_SHORTCUT;
 }
 
+static bool IsSteep(dtMeshTile const* tile, dtPoly const* poly)
+{
+    static constexpr float MAX_WALKABLE_SLOPE_COS = 0.6427876f; // 50 degrees
+
+    if (poly->getType() != DT_POLYTYPE_GROUND || poly->vertCount < 3)
+        return false;
+
+    // normal of the polygon, twice its area long; the height is the second coordinate
+    float normal[VERTEX_SIZE] = { 0.0f, 0.0f, 0.0f };
+    float const* origin = &tile->verts[poly->verts[0] * VERTEX_SIZE];
+    for (uint8 i = 1; i + 1 < poly->vertCount; ++i)
+    {
+        float edge1[VERTEX_SIZE], edge2[VERTEX_SIZE], cross[VERTEX_SIZE];
+        dtVsub(edge1, &tile->verts[poly->verts[i] * VERTEX_SIZE], origin);
+        dtVsub(edge2, &tile->verts[poly->verts[i + 1] * VERTEX_SIZE], origin);
+        dtVcross(cross, edge1, edge2);
+        dtVadd(normal, normal, cross);
+    }
+
+    return std::fabs(normal[1]) < dtVlen(normal) * MAX_WALKABLE_SLOPE_COS;
+}
+
+float CreatureQueryFilter::getCost(float const* pa, float const* pb,
+    dtPolyRef prevRef, dtMeshTile const* prevTile, dtPoly const* prevPoly,
+    dtPolyRef curRef, dtMeshTile const* curTile, dtPoly const* curPoly,
+    dtPolyRef nextRef, dtMeshTile const* nextTile, dtPoly const* nextPoly) const
+{
+    static constexpr float STEEP_GROUND_COST = 50.0f;
+
+    float const cost = dtQueryFilter::getCost(pa, pb, prevRef, prevTile, prevPoly, curRef, curTile, curPoly, nextRef, nextTile, nextPoly);
+    if (_avoidSteepGround && curPoly->getArea() == NAV_AREA_GROUND && IsSteep(curTile, curPoly))
+        return cost * STEEP_GROUND_COST;
+    return cost;
+}
+
 void PathGenerator::CreateFilter()
 {
     uint16 includeFlags = 0;
@@ -807,6 +842,7 @@ void PathGenerator::CreateFilter()
 
     _filter.setIncludeFlags(includeFlags);
     _filter.setExcludeFlags(excludeFlags);
+    _filter.SetAvoidSteepGround(_source->GetTypeId() == TYPEID_UNIT);
 
     UpdateFilter();
 }

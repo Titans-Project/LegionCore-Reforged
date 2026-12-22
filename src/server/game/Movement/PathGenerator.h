@@ -1,3 +1,11 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+////////////////////////////////////////////
+
 /*
  * Copyright (C) 2005-2011 MaNGOS <http://getmangos.com/>
  *
@@ -51,6 +59,22 @@ enum PathType
     PATHFIND_FARFROMPOLY_START = 0x40,   // start position is far from the mmap polygon
     PATHFIND_FARFROMPOLY_END   = 0x80,   // end positions is far from the mmap polygon
     PATHFIND_FARFROMPOLY       = PATHFIND_FARFROMPOLY_START | PATHFIND_FARFROMPOLY_END, // start or end positions are far from the mmap polygon
+};
+
+// A player cannot climb beyond 50 degrees, but the navmesh is walkable up to 70: a creature chasing a player went straight
+// up the cliff. Such a slope now costs far more than the road around it, and is climbed only when nothing else leads there.
+class CreatureQueryFilter : public dtQueryFilter
+{
+    public:
+        void SetAvoidSteepGround(bool avoid) { _avoidSteepGround = avoid; }
+
+        float getCost(float const* pa, float const* pb,
+            dtPolyRef prevRef, dtMeshTile const* prevTile, dtPoly const* prevPoly,
+            dtPolyRef curRef, dtMeshTile const* curTile, dtPoly const* curPoly,
+            dtPolyRef nextRef, dtMeshTile const* nextTile, dtPoly const* nextPoly) const override;
+
+    private:
+        bool _avoidSteepGround = false;
 };
 
 class TC_GAME_API PathGenerator
@@ -135,7 +159,7 @@ class TC_GAME_API PathGenerator
         dtNavMesh const* _navMesh;            // the nav mesh
         dtNavMeshQuery const* _navMeshQuery;  // the nav mesh query used to find the path
 
-        dtQueryFilter _filter;  // use single filter for all movements, update it when needed
+        CreatureQueryFilter _filter;  // use single filter for all movements, update it when needed
 
         void SetStartPosition(G3D::Vector3 const& point) { _startPosition = point; }
         void SetEndPosition(G3D::Vector3 const& point) { _actualEndPosition = point; _endPosition = point; }
