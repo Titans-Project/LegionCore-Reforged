@@ -87,6 +87,9 @@ public:
 ## npc_gilneas_city_guard_phase1
 ######*/
 
+// the guard who faces the Panicked Citizens is the only one who talks
+uint64 const GUID_GUARD_AT_CITY_GATE = 149767;
+
 class npc_gilneas_city_guard_phase1 : public CreatureScript
 {
 public:
@@ -101,19 +104,19 @@ public:
     {
         npc_gilneas_city_guard_phase1AI(Creature* creature) : ScriptedAI(creature) {}
 
-        uint32 tSay; //Time left for say
+        uint32 tSay = 0; //Time left for say
 
         //Evade or Respawn
         void Reset() override
         {
-            if (me->GetGUID().GetCounter() == 3486400)
+            if (me->GetDBTableGUIDLow() == GUID_GUARD_AT_CITY_GATE)
                 tSay = DELAY_SAY_GILNEAS_CITY_GUARD_GATE; //Reset timer
         }
 
         void UpdateAI(uint32 diff) override
         {
             //Out of combat and
-            if (me->GetGUID().GetCounter() == 3486400)
+            if (me->GetDBTableGUIDLow() == GUID_GUARD_AT_CITY_GATE)
             {
                 //Timed say
                 if (tSay <= diff)
