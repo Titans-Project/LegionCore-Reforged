@@ -2565,6 +2565,41 @@ void Spell::AddDestTarget(SpellDestination const& dest, uint32 effIndex)
     m_destTargets[effIndex] = dest;
 }
 
+// Stealth that only "attacking" breaks (potions, quest items) has neither the cast nor the spell attack flag: a hostile spell is
+// an attack as much as a melee swing. Done at launch, so that the target can see its attacker and fight back.
+void Spell::BreakStealthByAttack()
+{
+    if (!m_caster->IsPlayer() || (_triggeredCastFlags & TRIGGERED_IGNORE_AURA_INTERRUPT_FLAGS) || !m_spellInfo->IsBreakingStealth() || !m_spellInfo->CanStartCombat())
+        return;
+
+    bool attacking = false;
+    for (TargetInfoPtr const& target : m_UniqueTargetInfo)
+    {
+        if (target->targetGUID == m_caster->GetGUID())
+            continue;
+
+        Unit* unit = ObjectAccessor::GetUnit(*m_caster, target->targetGUID);
+        if (unit && m_caster->IsValidAttackTarget(unit))
+        {
+            attacking = true;
+            break;
+        }
+    }
+
+    if (!attacking)
+        return;
+
+    auto const brokenByAttackOnly = [this](AuraApplication const* aurApp)
+    {
+        SpellInfo const* info = aurApp->GetBase()->GetSpellInfo();
+        uint32 const flags = info->AuraInterruptFlags[0];
+        return info->Id != m_spellInfo->Id && (flags & AURA_INTERRUPT_FLAG_MELEE_ATTACK) && !(flags & (AURA_INTERRUPT_FLAG_CAST | AURA_INTERRUPT_FLAG_SPELL_ATTACK));
+    };
+
+    m_caster->RemoveAurasByType(SPELL_AURA_MOD_STEALTH, brokenByAttackOnly);
+    m_caster->RemoveAurasByType(SPELL_AURA_MOD_INVISIBILITY, brokenByAttackOnly);
+}
+
 void Spell::DoAllEffectOnTarget(TargetInfoPtr target)
 {
     if (!target || target->processed)
@@ -4461,6 +4496,8 @@ void Spell::cast(bool skipCheck)
     PrepareScriptHitHandlers();
 
     HandleLaunchPhase();
+
+    BreakStealthByAttack();
 
     // Powers have to be taken before SendSpellGo
     if (!(_triggeredCastFlags & TRIGGERED_IGNORE_POWER_AND_REAGENT_COST))

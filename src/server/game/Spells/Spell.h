@@ -690,6 +690,7 @@ class TC_GAME_API Spell
         bool UpdateChanneledTargetList();
         bool IsValidDeadOrAliveTarget(Unit const* target) const;
         void HandleLaunchPhase();
+        void BreakStealthByAttack();
         void DoAllEffectOnLaunchTarget(TargetInfoPtr targetInfo, float* multiplier);
 
         void PrepareTargetProcessing();
