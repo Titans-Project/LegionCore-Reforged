@@ -659,6 +659,21 @@ float SpellEffectInfo::CalcValue(Unit const* caster, float const* bp, Unit const
             if (canEffectScale)
                 value = int32(value * 0.25f * exp(caster->GetLevelForTarget(target) * (60 - _spellInfo->SpellLevel) / 1000.0f));
         }
+        // damage growing with the level is written for the level of the spell: a creature below that level would deal it in full
+        // (Plank Smash 75395, 150 for a level 20, cast by a level 6 castaway)
+        else if (basePointsPerLevel && _spellInfo->HasAttribute(SPELL_ATTR0_LEVEL_DAMAGE_CALCULATION)
+            && (Effect == SPELL_EFFECT_SCHOOL_DAMAGE || Effect == SPELL_EFFECT_WEAPON_DAMAGE || Effect == SPELL_EFFECT_HEALTH_LEECH
+                || ApplyAuraName == SPELL_AURA_PERIODIC_DAMAGE || ApplyAuraName == SPELL_AURA_PERIODIC_LEECH))
+        {
+            Creature const* creature = caster->ToCreature();
+            uint8 const level = caster->GetLevelForTarget(target);
+            if (creature && !creature->IsControlledByPlayer() && level < _spellInfo->SpellLevel)
+            {
+                float const spellLevelDamage = creature->GetBaseDamageForLevel(_spellInfo->SpellLevel);
+                if (spellLevelDamage > 0.0f)
+                    value *= creature->GetBaseDamageForLevel(level) / spellLevelDamage;
+            }
+        }
 
         switch (_spellInfo->Id)
         {
