@@ -4922,6 +4922,547 @@ struct go_koroth_banner : public GameObjectAI
 };
 
 /*######
+## Quest 24472 "Introductions Are in Order", once rewarded: Prince Liam Greymane 37065 plants the stolen banner on the road
+## before a Forsaken column led by Captain Asther, and Koroth the Hillbreaker 37808, come for his banner, crushes them.
+## Players only watch: neither side can be attacked by them.
+######*/
+
+enum KorothAgainstForsaken
+{
+    QUEST_INTRODUCTIONS             = 24472,
+    NPC_FORSAKEN_SOLDIER            = 37805,
+    NPC_CAPTAIN_ASTHER              = 37806,
+    NPC_FORSAKEN_CATAPULT_MARSH     = 37807,
+    NPC_KOROTH_CHARGING             = 37808,
+    SPELL_PLACE_BANNER              = 70511,
+    SPELL_KOROTH_CLUB               = 69851,
+    SAY_LIAM_JUST_IN_TIME           = 0,
+    YELL_LIAM_NO_FURTHER            = 1,
+    YELL_ASTHER_WORTHLESS           = 0,
+    YELL_KOROTH_CORPSE_MEN          = 0
+};
+
+// the road down to the banner, planted just after its last point
+G3D::Vector3 const ForsakenColumnPath[] =
+{
+    { -2097.21f, 1877.55f, 50.98f }, { -2101.28f, 1871.83f, 47.68f }, { -2104.61f, 1865.64f, 44.66f }, { -2107.32f, 1859.16f, 41.58f },
+    { -2109.80f, 1852.58f, 38.73f }, { -2112.48f, 1846.09f, 35.99f }, { -2115.73f, 1839.86f, 33.39f }, { -2119.71f, 1834.08f, 30.68f },
+    { -2124.42f, 1828.87f, 28.03f }, { -2129.73f, 1824.27f, 25.56f }, { -2135.51f, 1820.28f, 23.01f }, { -2141.65f, 1816.87f, 20.70f },
+    { -2148.08f, 1814.03f, 18.59f }, { -2154.73f, 1811.75f, 16.96f }, { -2161.54f, 1810.02f, 15.36f }, { -2168.46f, 1808.82f, 13.91f },
+    { -2175.46f, 1808.13f, 12.93f }, { -2182.48f, 1807.91f, 12.62f }, { -2187.00f, 1808.00f, 12.60f }
+};
+
+G3D::Vector3 const KorothChargePath[] =
+{
+    { -2197.00f, 1845.00f, 15.97f }, { -2193.00f, 1825.00f, 13.21f }, { -2184.00f, 1814.00f, 12.70f }
+};
+
+Position const LiamBeforeBannerPos = { -2211.0f, 1809.4f, 12.05f, 0.0f };
+Position const KorothChargeSpawnPos = { -2199.40f, 1865.87f, 17.57f, 4.625f };
+
+struct npc_forsaken_column_gilneas : public ScriptedAI
+{
+    npc_forsaken_column_gilneas(Creature* creature) : ScriptedAI(creature)
+    {
+        me->SetReactState(REACT_PASSIVE);
+    }
+
+    void MoveInLineOfSight(Unit* /*who*/) override { }
+    void EnterEvadeMode() override { }
+
+    // Koroth's club decides, not the damage of either side
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/) override
+    {
+        if (damage >= me->GetHealth())
+            damage = me->GetHealth() - 1;
+    }
+
+    void JustDied(Unit* /*killer*/) override
+    {
+        me->DespawnOrUnsummon(10000);
+    }
+
+    void UpdateAI(uint32 /*diff*/) override
+    {
+        if (UpdateVictim())
+            DoMeleeAttackIfReady();
+    }
+};
+
+struct npc_koroth_against_forsaken : public ScriptedAI
+{
+    npc_koroth_against_forsaken(Creature* creature) : ScriptedAI(creature)
+    {
+        me->SetReactState(REACT_PASSIVE);
+    }
+
+    void MoveInLineOfSight(Unit* /*who*/) override { }
+    void EnterEvadeMode() override { }
+
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/) override
+    {
+        damage = 0;
+    }
+
+    void IsSummonedBy(Unit* /*summoner*/) override
+    {
+        Talk(YELL_KOROTH_CORPSE_MEN);
+        _scheduler.Schedule(Seconds(2), [this](TaskContext /*context*/)
+        {
+            uint32 const charge = GilneasMoveSpline(me, KorothChargePath);
+            _scheduler.Schedule(Milliseconds(charge), [this](TaskContext /*context*/) { Fight(); });
+        });
+    }
+
+    std::list<Creature*> GetColumn() const
+    {
+        std::list<Creature*> column;
+        for (uint32 entry : { NPC_FORSAKEN_SOLDIER, NPC_CAPTAIN_ASTHER, NPC_FORSAKEN_CATAPULT_MARSH })
+        {
+            std::list<Creature*> found;
+            me->GetCreatureListWithEntryInGrid(found, entry, 60.0f);
+            column.splice(column.end(), found);
+        }
+        column.remove_if([](Creature* forsaken) { return !forsaken->IsAlive(); });
+        return column;
+    }
+
+    void Fight()
+    {
+        me->SetReactState(REACT_DEFENSIVE);
+        for (Creature* forsaken : GetColumn())
+            if (forsaken->GetEntry() != NPC_FORSAKEN_CATAPULT_MARSH && forsaken->IsAIEnabled)
+            {
+                forsaken->SetReactState(REACT_DEFENSIVE);
+                forsaken->AI()->AttackStart(me);
+            }
+
+        _scheduler.Schedule(Seconds(2), [this](TaskContext context)
+        {
+            std::list<Creature*> column = GetColumn();
+            if (column.empty())
+            {
+                Leave();
+                return;
+            }
+
+            // the nearest ones fall first, the captain and his catapult last
+            column.sort([this](Creature* left, Creature* right)
+            {
+                bool const leftSoldier = left->GetEntry() == NPC_FORSAKEN_SOLDIER;
+                bool const rightSoldier = right->GetEntry() == NPC_FORSAKEN_SOLDIER;
+                if (leftSoldier != rightSoldier)
+                    return leftSoldier;
+                return me->GetExactDist2d(left) < me->GetExactDist2d(right);
+            });
+
+            AttackStart(column.front());
+            me->CastSpell(column.front(), SPELL_KOROTH_CLUB, true);
+            uint32 blows = 3;
+            for (Creature* forsaken : column)
+            {
+                if (!blows--)
+                    break;
+                me->Kill(forsaken, false);
+            }
+
+            context.Repeat(Milliseconds(2500));
+        });
+    }
+
+    void Leave()
+    {
+        me->AttackStop();
+        me->CombatStop(true);
+        me->SetReactState(REACT_PASSIVE);
+        me->HandleEmoteCommand(EMOTE_ONESHOT_ROAR);
+        _scheduler.Schedule(Seconds(3), [this](TaskContext /*context*/)
+        {
+            me->GetMotionMaster()->MovePoint(0, KorothChargeSpawnPos);
+            me->DespawnOrUnsummon(12000);
+        });
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        _scheduler.Update(diff);
+
+        if (UpdateVictim())
+            DoMeleeAttackIfReady();
+    }
+
+private:
+    TaskScheduler _scheduler;
+};
+
+struct npc_prince_liam_greymane_marsh : public ScriptedAI
+{
+    npc_prince_liam_greymane_marsh(Creature* creature) : ScriptedAI(creature) { }
+
+    void sQuestReward(Player* player, Quest const* quest, uint32 /*opt*/) override
+    {
+        // a second player sees the scene already running
+        if (quest->GetQuestId() != QUEST_INTRODUCTIONS || _running)
+            return;
+
+        _running = true;
+        me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_NPC);
+        Talk(SAY_LIAM_JUST_IN_TIME, player->GetGUID());
+        me->GetMotionMaster()->MovePoint(0, LiamBeforeBannerPos);
+        SummonColumn();
+
+        _scheduler.Schedule(Milliseconds(4500), [this](TaskContext /*context*/)
+        {
+            me->SetFacingTo(LiamBeforeBannerPos.GetOrientation());
+            me->HandleEmoteCommand(EMOTE_ONESHOT_ATTACK_THROWN);
+            me->CastSpell(me, SPELL_PLACE_BANNER, true);
+        });
+        _scheduler.Schedule(Seconds(7), [this](TaskContext /*context*/) { Talk(YELL_LIAM_NO_FURTHER); });
+        _scheduler.Schedule(Milliseconds(18500), [this](TaskContext /*context*/)
+        {
+            if (Creature* asther = me->FindNearestCreature(NPC_CAPTAIN_ASTHER, 100.0f))
+                if (asther->IsAIEnabled)
+                    asther->AI()->Talk(YELL_ASTHER_WORTHLESS);
+        });
+        _scheduler.Schedule(Seconds(23), [this](TaskContext /*context*/)
+        {
+            me->SummonCreature(NPC_KOROTH_CHARGING, KorothChargeSpawnPos, TEMPSUMMON_TIMED_DESPAWN, 90000);
+        });
+        _scheduler.Schedule(Seconds(65), [this](TaskContext /*context*/)
+        {
+            me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_NPC);
+            me->GetMotionMaster()->MoveTargetedHome();
+            _running = false;
+        });
+    }
+
+    // The captain, five ranks of five soldiers and the catapult, each following the road at his own distance behind the captain.
+    void SummonColumn()
+    {
+        static constexpr float CAPTAIN_START = 35.0f; // yards from the first point of the road: the catapult starts behind him
+        static constexpr uint8 RANKS = 5;
+        static constexpr uint8 SOLDIERS_IN_RANK = 5;
+
+        SummonMarching(NPC_CAPTAIN_ASTHER, CAPTAIN_START, 0.0f, 0.0f);
+        for (uint8 rank = 0; rank < RANKS; ++rank)
+            for (uint8 file = 0; file < SOLDIERS_IN_RANK; ++file)
+                SummonMarching(NPC_FORSAKEN_SOLDIER, CAPTAIN_START, 4.0f + rank * 2.4f, (file - SOLDIERS_IN_RANK / 2) * 1.8f);
+        SummonMarching(NPC_FORSAKEN_CATAPULT_MARSH, CAPTAIN_START, 21.0f, 0.0f);
+    }
+
+    // a point of the road, `along` yards from its start and `aside` yards to its left
+    static G3D::Vector3 GetRoadPoint(float along, float aside)
+    {
+        size_t const last = std::extent<decltype(ForsakenColumnPath)>::value - 1;
+        for (size_t i = 0; i < last; ++i)
+        {
+            G3D::Vector3 const step = ForsakenColumnPath[i + 1] - ForsakenColumnPath[i];
+            float const length = step.length();
+            if (along <= length || i + 1 == last)
+            {
+                float const flat = std::sqrt(step.x * step.x + step.y * step.y);
+                G3D::Vector3 const point = ForsakenColumnPath[i] + step * (along / length);
+                return G3D::Vector3(point.x - step.y / flat * aside, point.y + step.x / flat * aside, point.z);
+            }
+            along -= length;
+        }
+        return ForsakenColumnPath[last];
+    }
+
+    void SummonMarching(uint32 entry, float start, float behind, float aside)
+    {
+        static constexpr float MARCH_SPEED = 5.0f;
+        static constexpr float STEP = 5.0f;
+
+        float roadLength = 0.0f;
+        for (size_t i = 1; i < std::extent<decltype(ForsakenColumnPath)>::value; ++i)
+            roadLength += (ForsakenColumnPath[i] - ForsakenColumnPath[i - 1]).length();
+
+        G3D::Vector3 const from = GetRoadPoint(start - behind, aside);
+        G3D::Vector3 const next = GetRoadPoint(start - behind + STEP, aside);
+        TempSummon* forsaken = me->SummonCreature(entry, from.x, from.y, from.z + 0.3f, std::atan2(next.y - from.y, next.x - from.x), TEMPSUMMON_TIMED_DESPAWN, 90000);
+        if (!forsaken)
+            return;
+
+        Movement::PointsArray path;
+        path.push_back(from);
+        float const march = roadLength - start;
+        uint32 const steps = std::max<uint32>(uint32(march / STEP), 1);
+        for (uint32 i = 1; i <= steps; ++i)
+        {
+            G3D::Vector3 point = GetRoadPoint(start - behind + march * i / steps, aside);
+            point.z += 1.0f;
+            forsaken->UpdateGroundPositionZ(point.x, point.y, point.z);
+            path.push_back(point);
+        }
+
+        Movement::MoveSplineInit init(*forsaken);
+        init.MovebyPath(path);
+        init.SetSmooth();
+        init.SetUncompressed();
+        init.SetWalk(false);
+        init.SetVelocity(MARCH_SPEED);
+        init.Launch();
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        _scheduler.Update(diff);
+        ScriptedAI::UpdateAI(diff);
+    }
+
+private:
+    TaskScheduler _scheduler;
+    bool _running = false;
+};
+
+/*######
+## Quest 24646 "Take Back What's Ours": the Horn of Tal'doren (71061) calls Tobias Mistmantle 38029 and his trackers 38027.
+## They keep the Veteran Dark Rangers 38022 of the Woods' End Cabin busy while the player takes the scythe, then retreat.
+######*/
+
+enum WoodsEndCabin
+{
+    NPC_TOBIAS_AT_THE_CABIN     = 38029,
+    NPC_TALDOREN_TRACKER        = 38027,
+    NPC_VETERAN_DARK_RANGER     = 38022,
+    YELL_TOBIAS_KEEP_OCCUPIED   = 0,
+    YELL_TOBIAS_FALL_BACK       = 1
+};
+
+struct npc_taldoren_tracker : public ScriptedAI
+{
+    npc_taldoren_tracker(Creature* creature) : ScriptedAI(creature) { }
+
+    void MoveInLineOfSight(Unit* /*who*/) override { }
+    void EnterEvadeMode() override { }
+
+    // a diversion: nobody falls on either side
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/) override
+    {
+        damage = 0;
+    }
+
+    void DamageDealt(Unit* victim, uint32& damage, DamageEffectType /*damageType*/) override
+    {
+        if (damage >= victim->GetHealth())
+            damage = victim->GetHealth() - 1;
+    }
+};
+
+struct npc_tobias_mistmantle_cabin : public ScriptedAI
+{
+    npc_tobias_mistmantle_cabin(Creature* creature) : ScriptedAI(creature)
+    {
+        me->SetReactState(REACT_PASSIVE);
+        me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
+    }
+
+    // the horn has been blown by this player
+    void SetGUID(ObjectGuid const& guid, int32 /*id*/) override
+    {
+        if (_running)
+            return;
+
+        _running = true;
+        Talk(YELL_TOBIAS_KEEP_OCCUPIED, guid);
+
+        std::list<Creature*> rangers;
+        me->GetCreatureListWithEntryInGrid(rangers, NPC_VETERAN_DARK_RANGER, 90.0f);
+        for (Creature* ranger : rangers)
+        {
+            if (!ranger->IsAlive())
+                continue;
+
+            Position const pos = me->GetNearPosition(frand(3.0f, 9.0f), frand(-1.2f, 1.2f));
+            Creature* tracker = me->SummonCreature(NPC_TALDOREN_TRACKER, pos, TEMPSUMMON_TIMED_DESPAWN, 40000);
+            if (!tracker)
+                continue;
+
+            _trackers.insert(tracker->GetGUID());
+            _rangers.insert(ranger->GetGUID());
+
+            // the way to the cabin is free for the players
+            ranger->CombatStop(true);
+            ranger->DeleteThreatList();
+            ranger->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC);
+            ranger->AI()->AttackStart(tracker);
+            tracker->AI()->AttackStart(ranger);
+        }
+
+        _scheduler.Schedule(Seconds(25), [this](TaskContext /*context*/) { Retreat(); });
+    }
+
+    void Retreat()
+    {
+        Talk(YELL_TOBIAS_FALL_BACK);
+
+        for (ObjectGuid const& guid : _trackers)
+            if (Creature* tracker = ObjectAccessor::GetCreature(*me, guid))
+            {
+                tracker->CombatStop(true);
+                tracker->DeleteThreatList();
+                tracker->SetReactState(REACT_PASSIVE);
+                tracker->GetMotionMaster()->MovePoint(0, me->GetPosition());
+                tracker->DespawnOrUnsummon(6000);
+            }
+
+        for (ObjectGuid const& guid : _rangers)
+            if (Creature* ranger = ObjectAccessor::GetCreature(*me, guid))
+            {
+                ranger->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC);
+                if (ranger->IsAlive())
+                    ranger->AI()->EnterEvadeMode();
+            }
+
+        _trackers.clear();
+        _rangers.clear();
+        _running = false;
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        _scheduler.Update(diff);
+    }
+
+private:
+    TaskScheduler _scheduler;
+    GuidSet _trackers;
+    GuidSet _rangers;
+    bool _running = false;
+};
+
+// Horn of Tal'doren - 71061
+class spell_gilneas_horn_of_taldoren : public SpellScript
+{
+    PrepareSpellScript(spell_gilneas_horn_of_taldoren);
+
+    void HandleAfterCast()
+    {
+        if (Creature* tobias = GetCaster()->FindNearestCreature(NPC_TOBIAS_AT_THE_CABIN, 120.0f))
+            if (tobias->IsAIEnabled)
+                tobias->AI()->SetGUID(GetCaster()->GetGUID(), 0);
+    }
+
+    void Register() override
+    {
+        AfterCast += SpellCastFn(spell_gilneas_horn_of_taldoren::HandleAfterCast);
+    }
+};
+
+/*######
+## Quest 24592 "Betrayal at Tempest's Reach", once rewarded: Lord Godfrey 37875, alone against King Genn Greymane 37876, runs to
+## the cliff and jumps rather than have a worgen for a king.
+######*/
+
+enum BetrayalAtTempestsReach
+{
+    QUEST_BETRAYAL              = 24592,
+    NPC_LORD_GODFREY_REACH      = 37875,
+    SAY_GENN_IT_IS_OVER         = 0,
+    SAY_GODFREY_SOONER_DIE      = 0,
+    ACTION_GODFREY_FLEES        = 1,
+    POINT_GODFREY_CLIFF         = 1,
+    POINT_GODFREY_SEA           = 2
+};
+
+Position const GodfreyCliffPos = { -2072.5f, 947.9f, 68.5f, 0.0f };
+Position const GodfreySeaPos = { -2091.5f, 928.8f, -2.0f, 0.0f };
+
+struct npc_lord_godfrey_tempests_reach : public ScriptedAI
+{
+    npc_lord_godfrey_tempests_reach(Creature* creature) : ScriptedAI(creature) { }
+
+    void Reset() override
+    {
+        _fleeing = false;
+    }
+
+    void DoAction(int32 const action) override
+    {
+        if (action != ACTION_GODFREY_FLEES || _fleeing)
+            return;
+
+        _fleeing = true;
+        me->SetReactState(REACT_PASSIVE);
+        me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
+        Talk(SAY_GODFREY_SOONER_DIE);
+        _scheduler.Schedule(Milliseconds(5500), [this](TaskContext /*context*/)
+        {
+            me->SetWalk(false);
+            me->GetMotionMaster()->MovePoint(POINT_GODFREY_CLIFF, GodfreyCliffPos);
+        });
+    }
+
+    void MovementInform(uint32 type, uint32 id) override
+    {
+        if (!_fleeing)
+            return;
+
+        if (type == POINT_MOTION_TYPE && id == POINT_GODFREY_CLIFF)
+            me->GetMotionMaster()->MoveJump(GodfreySeaPos.GetPositionX(), GodfreySeaPos.GetPositionY(), GodfreySeaPos.GetPositionZ(), 0.0f, 9.0f, 7.0f, POINT_GODFREY_SEA);
+        else if (type == EFFECT_MOTION_TYPE && id == POINT_GODFREY_SEA)
+        {
+            // back on the hill for the next player
+            me->SetRespawnDelay(45);
+            me->DespawnOrUnsummon(500);
+        }
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        _scheduler.Update(diff);
+
+        if (!_fleeing)
+            ScriptedAI::UpdateAI(diff);
+    }
+
+private:
+    TaskScheduler _scheduler;
+    bool _fleeing = false;
+};
+
+struct npc_king_genn_tempests_reach : public ScriptedAI
+{
+    npc_king_genn_tempests_reach(Creature* creature) : ScriptedAI(creature) { }
+
+    void sQuestReward(Player* /*player*/, Quest const* quest, uint32 /*opt*/) override
+    {
+        if (quest->GetQuestId() != QUEST_BETRAYAL || _running)
+            return;
+
+        Creature* godfrey = me->FindNearestCreature(NPC_LORD_GODFREY_REACH, 20.0f, true);
+        if (!godfrey)
+            return;
+
+        _running = true;
+        me->SetFacingToObject(godfrey);
+        Talk(SAY_GENN_IT_IS_OVER);
+        _scheduler.Schedule(Seconds(5), [this](TaskContext /*context*/)
+        {
+            if (Creature* godfrey = me->FindNearestCreature(NPC_LORD_GODFREY_REACH, 20.0f, true))
+                if (godfrey->IsAIEnabled)
+                    godfrey->AI()->DoAction(ACTION_GODFREY_FLEES);
+        });
+        _scheduler.Schedule(Seconds(20), [this](TaskContext /*context*/)
+        {
+            me->SetFacingTo(me->GetHomePosition().GetOrientation());
+            _running = false;
+        });
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        _scheduler.Update(diff);
+        ScriptedAI::UpdateAI(diff);
+    }
+
+private:
+    TaskScheduler _scheduler;
+    bool _running = false;
+};
+
+/*######
 ## npc_stout_mountain_horse 38765: the rides of 14465 "To Greymane Manor" (Gwen Armstead, Duskhaven, path 38765)
 ## and 24677 "Flank the Forsaken" (Lord Hewell -> Livery Outpost, path 387650). Both are summoned by 72772 with the
 ## summoner seated. The seat can control the horse, so the AI drives the ride itself, point by point, reading the
@@ -7390,6 +7931,14 @@ void AddSC_gilneas()
     RegisterCreatureAI(npc_crash_survivor);
     RegisterCreatureAI(npc_koroth_the_hillbreaker);
     RegisterGameObjectAI(go_koroth_banner);
+    RegisterCreatureAI(npc_forsaken_column_gilneas);
+    RegisterCreatureAI(npc_koroth_against_forsaken);
+    RegisterCreatureAI(npc_prince_liam_greymane_marsh);
+    RegisterCreatureAI(npc_king_genn_tempests_reach);
+    RegisterCreatureAI(npc_lord_godfrey_tempests_reach);
+    RegisterCreatureAI(npc_taldoren_tracker);
+    RegisterCreatureAI(npc_tobias_mistmantle_cabin);
+    RegisterSpellScript(spell_gilneas_horn_of_taldoren);
     RegisterCreatureAI(npc_stout_mountain_horse);
     new npc_krennan_aranas_battle();
     RegisterCreatureAI(npc_prince_liam_greymane_gilneas);
