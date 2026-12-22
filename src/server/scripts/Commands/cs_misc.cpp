@@ -1239,6 +1239,10 @@ public:
         if (target->IsAlive())
         {
             player->DealDamage(target, target->GetHealth(player), nullptr, DIRECT_DAMAGE, SPELL_SCHOOL_MASK_NORMAL, nullptr, false);
+
+            // the health of a creature that scales with the player is converted back and forth; a rounding can leave it alive
+            if (target->IsAlive())
+                player->Kill(target, false);
         }
 
         return true;
