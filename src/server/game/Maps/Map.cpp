@@ -4246,6 +4246,8 @@ TempSummon* Map::SummonCreature(uint32 entry, Position const& pos, SummonPropert
     {
         std::list<Creature*> creatures;
         summoner->GetAliveCreatureListWithEntryInGrid(creatures, entry, 110.0f);
+        // a runaway summoner is what this stops: an army placed in the world must not forbid the reinforcements
+        creatures.remove_if([](Creature* creature) { return creature->GetDBTableGUIDLow() != 0; });
         if (creatures.size() > (GetInstanceId() ? 100 : 50))
             return nullptr;
     }
