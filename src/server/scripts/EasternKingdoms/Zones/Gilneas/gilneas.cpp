@@ -15,6 +15,7 @@
 #include "CharmInfo.h"
 #include "CombatAI.h"
 #include "DB2Stores.h"
+#include "MoveSpline.h"
 #include "MoveSplineInit.h"
 #include "PassiveAI.h"
 #include "SmartScriptMgr.h"
@@ -3840,101 +3841,6 @@ public:
     };
 };
 
-/*
-38615 -> 38540 Captured Riding Bat
-*/
-class npc_captured_riding_bat : public CreatureScript
-{
-public:
-    npc_captured_riding_bat() : CreatureScript("npc_captured_riding_bat") {}
-
-    CreatureAI* GetAI(Creature* creature) const
-    {
-        return new npc_captured_riding_batAI (creature);
-    }
-
-    struct npc_captured_riding_batAI : public npc_escortAI
-    {
-        npc_captured_riding_batAI(Creature* creature) : npc_escortAI(creature) {}
-
-        bool PlayerOn;
-
-        void AttackStart(Unit* /*who*/) {}
-        void EnterCombat(Unit* /*who*/) {}
-        void EnterEvadeMode() {}
-
-        void Reset() override
-        {
-             PlayerOn       = false;
-        }
-
-        void PassengerBoarded(Unit* who, int8 /*seatId*/, bool apply) override
-        {
-            if (Player* player = who->ToPlayer())
-            {
-                if (apply)
-                {
-                    PlayerOn = true;
-                    Start(false, true, who->GetGUID(), NULL, NULL, true);
-                }
-                else // off the bat, at the end or halfway: the player moves on his own again
-                    player->SetClientControl(player, true);
-            }
-        }
-
-        void WaypointReached(uint32 i) override
-        {
-            Player* player = GetPlayerForEscort();
-            switch (i)
-            {
-                case 36:
-                    // SetClientControl(me, 1) here handed the player control of the bat after the dismount: the
-                    // player stood frozen until relog. Give the player back control of himself.
-                    if (!player)
-                        break;
-                    player->ExitVehicle();
-                    break;
-                default:
-                    break;
-            }
-        }
-
-        void JustDied(Unit* /*killer*/) override {}
-
-        // 24920: vehicle button 72849 "Fly Back" is a bare dummy effect on the bat and did nothing. Skip to the
-        // end of the route (points 34-36 over Greymane Court), where the player is set down as usual.
-        void SpellHit(Unit* /*caster*/, SpellInfo const* spell) override
-        {
-            if (spell->Id == 72849 && !_flyingBack)
-            {
-                _flyingBack = true;
-                SetNextWaypoint(34, false);
-            }
-        }
-
-        bool _flyingBack = false;
-
-        void OnCharmed(bool /*apply*/) override {}
-
-        void UpdateAI(uint32 diff)
-        {
-            npc_escortAI::UpdateAI(diff);
-
-            // the ride is taken over once the player is aboard; without a player there is nobody to take it from
-            Player* player = GetPlayerForEscort();
-            if (!player)
-                return;
-
-            if (PlayerOn)
-            {
-                if (player->GetVehicleBase() == me)
-                    player->SetClientControl(me, 0);
-                PlayerOn = false;
-            }
-        }
-    };
-};
-
 // ---------------------------------------------------------------------------
 // Duskhaven / Gilneas after the earthquake. Ported from LoA-Pandaria-Playerbots
 // (zone_gilneas.cpp, commit 52b8808) and adapted to this core.
@@ -4017,6 +3923,382 @@ static uint32 GilneasMoveSpline(Unit* unit, G3D::Vector3 const (&points)[N], boo
         init.SetFly();
     return std::max<uint32>(uint32(init.Launch()), 1);
 }
+
+/*######
+## npc_captured_riding_bat (38540, quest 24920 "Slowing the Inevitable")
+## Flies round and round over the invading Forsaken. Brings its rider back to Greymane Court as soon as the quest is complete,
+## or when he uses Fly Back.
+######*/
+
+namespace GilneasRidingBat
+{
+    enum
+    {
+        QUEST_SLOWING_THE_INEVITABLE    = 24920,
+        SPELL_FLY_BACK                  = 72849,
+    };
+
+    G3D::Vector3 const TakeOffPath[] =
+    {
+        { -1663.25f, 1621.88f, 25.9617f }, { -1637.62f, 1617.24f, 33.1561f }, { -1595.77f, 1606.17f, 44.0728f },
+        { -1545.93f, 1598.31f, 44.0728f }
+    };
+
+    G3D::Vector3 const LoopPath[] =
+    {
+        { -1448.48f, 1587.66f, 44.0728f }, { -1395.73f, 1615.54f, 44.0728f }, { -1319.31f, 1680.96f, 44.0728f },
+        { -1241.32f, 1747.77f, 53.7625f }, { -1186.81f, 1708.94f, 53.7625f }, { -1107.87f, 1646.18f, 53.7625f },
+        { -1056.33f, 1608.78f, 53.7625f }, { -984.186f, 1623.41f, 64.9014f }, { -960.571f, 1668.05f, 69.8459f },
+        { -919.264f, 1708.54f, 90.7070f }, { -859.622f, 1700.19f, 90.7070f }, { -864.622f, 1626.05f, 90.7070f },
+        { -887.007f, 1510.62f, 90.7070f }, { -950.325f, 1506.31f, 82.3459f }, { -1025.24f, 1428.93f, 74.5125f },
+        { -1077.82f, 1401.01f, 58.4569f }, { -1143.06f, 1407.38f, 51.0402f }, { -1197.04f, 1471.48f, 47.3458f },
+        { -1269.99f, 1510.73f, 47.3458f }, { -1352.62f, 1566.73f, 47.3458f }, { -1379.91f, 1681.13f, 47.3458f },
+        { -1304.02f, 1763.34f, 54.0402f }, { -1277.79f, 1762.72f, 55.9569f }, { -1304.24f, 1650.36f, 64.7608f },
+        { -1410.29f, 1638.58f, 44.0728f }
+    };
+
+    // from the wall of the city to the court: joined at the first point still ahead
+    G3D::Vector3 const ReturnPath[] =
+    {
+        { -1410.29f, 1638.58f, 44.0728f }, { -1491.44f, 1632.97f, 34.0000f }, { -1578.61f, 1633.11f, 32.0797f },
+        { -1621.25f, 1625.79f, 29.6630f }, { -1637.11f, 1616.46f, 28.7186f }, { -1657.57f, 1619.93f, 25.3575f },
+        { -1665.67f, 1630.52f, 25.3575f }
+    };
+
+    G3D::Vector3 const LandingPoint = { -1667.73f, 1662.47f, 22.6075f };
+    Position const DismountPos = { -1664.50f, 1657.00f, 20.60f, 5.70f };
+
+    float constexpr LoopSpeed   = 12.0f;
+    float constexpr ReturnSpeed = 24.0f;
+}
+
+struct npc_captured_riding_bat : public ScriptedAI
+{
+    npc_captured_riding_bat(Creature* creature) : ScriptedAI(creature) { }
+
+    void Reset() override
+    {
+        me->SetReactState(REACT_PASSIVE);
+    }
+
+    void AttackStart(Unit* /*who*/) override { }
+    void EnterEvadeMode() override { }
+    void OnCharmed(bool /*apply*/) override { }
+
+    void PassengerBoarded(Unit* who, int8 /*seatId*/, bool apply) override
+    {
+        Player* player = who ? who->ToPlayer() : nullptr;
+        if (!player)
+            return;
+
+        if (!apply)
+        {
+            // off the bat, at the end or halfway: the player moves on his own again
+            player->SetClientControl(player, true);
+            if (!_landed)
+                me->DespawnOrUnsummon(2000);
+            return;
+        }
+
+        if (!_riderGuid.IsEmpty())
+            return;
+
+        _riderGuid = player->GetGUID();
+        // a druid rides as himself, not as a cat or a bear
+        if (player->getClass() == CLASS_DRUID)
+            player->RemoveAurasByType(SPELL_AURA_MOD_SHAPESHIFT);
+
+        player->SetClientControl(me, false);
+        me->SetCanFly(true);
+        me->SetDisableGravity(true);
+        _nextFlightMs = 1500;
+    }
+
+    void SpellHit(Unit* /*caster*/, SpellInfo const* spell) override
+    {
+        if (spell->Id == GilneasRidingBat::SPELL_FLY_BACK)
+            FlyBack();
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        using namespace GilneasRidingBat;
+
+        if (_riderGuid.IsEmpty() || _landed)
+            return;
+
+        if (_nextFlightMs > diff)
+            _nextFlightMs -= diff;
+        else if (_returning)
+        {
+            Land();
+            return;
+        }
+        else
+            FlyAround();
+
+        if (_returning || !_tookOff)
+            return;
+
+        if (_questMs > diff)
+        {
+            _questMs -= diff;
+            return;
+        }
+
+        _questMs = 500;
+        Player* rider = ObjectAccessor::GetPlayer(*me, _riderGuid);
+        if (rider && rider->GetQuestStatus(QUEST_SLOWING_THE_INEVITABLE) == QUEST_STATUS_COMPLETE)
+            FlyBack();
+    }
+
+private:
+    uint32 Fly(std::vector<G3D::Vector3> const& points, float speed)
+    {
+        Movement::PointsArray path;
+        path.reserve(points.size() + 1);
+        path.emplace_back(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ());
+        path.insert(path.end(), points.begin(), points.end());
+
+        Movement::MoveSplineInit init(*me);
+        init.MovebyPath(path);
+        init.SetUncompressed();
+        init.SetSmooth();
+        init.SetFly();
+        init.SetVelocity(speed);
+        return std::max<uint32>(uint32(init.Launch()), 1);
+    }
+
+    void FlyAround()
+    {
+        using namespace GilneasRidingBat;
+
+        std::vector<G3D::Vector3> points;
+        if (!_tookOff)
+            points.assign(std::begin(TakeOffPath), std::end(TakeOffPath));
+        points.insert(points.end(), std::begin(LoopPath), std::end(LoopPath));
+        _tookOff = true;
+        _nextFlightMs = Fly(points, LoopSpeed);
+    }
+
+    void FlyBack()
+    {
+        using namespace GilneasRidingBat;
+
+        if (_returning || _riderGuid.IsEmpty())
+            return;
+
+        _returning = true;
+        std::vector<G3D::Vector3> points;
+        for (G3D::Vector3 const& point : ReturnPath)
+            if (point.x < me->GetPositionX() - 15.0f)
+                points.push_back(point);
+        points.push_back(LandingPoint);
+        _nextFlightMs = Fly(points, ReturnSpeed);
+    }
+
+    void Land()
+    {
+        using namespace GilneasRidingBat;
+
+        _landed = true;
+        Player* rider = ObjectAccessor::GetPlayer(*me, _riderGuid);
+        if (Vehicle* kit = me->GetVehicleKit())
+            kit->RemoveAllPassengers();
+        if (rider)
+        {
+            rider->SetClientControl(rider, true);
+            rider->NearTeleportTo(DismountPos.GetPositionX(), DismountPos.GetPositionY(), DismountPos.GetPositionZ(), DismountPos.GetOrientation());
+        }
+        me->DespawnOrUnsummon(2000);
+    }
+
+    ObjectGuid _riderGuid;
+    uint32 _nextFlightMs = 0;
+    uint32 _questMs = 500;
+    bool _tookOff = false;
+    bool _returning = false;
+    bool _landed = false;
+};
+
+/*######
+## npc_forsaken_catapult_invasion (38287)
+## The invading Forsaken bombard the walls and the streets of Gilneas City.
+######*/
+
+struct npc_forsaken_catapult_invasion : public ScriptedAI
+{
+    npc_forsaken_catapult_invasion(Creature* creature) : ScriptedAI(creature) { }
+
+    void Reset() override
+    {
+        // a siege engine: it neither turns nor runs after anybody
+        me->SetReactState(REACT_PASSIVE);
+    }
+
+    void AttackStart(Unit* /*who*/) override { }
+
+    // read by spell_gilneas_catapult_fiery_boulder
+    ObjectGuid GetGUID(int32 /*id*/) override { return _impactGuid; }
+
+    void UpdateAI(uint32 diff) override
+    {
+        if (me->isInCombat())
+            UpdateVictim();
+
+        // the city lies to the west: those just landed, or turned another way, do not shoot
+        if (std::cos(me->GetOrientation()) > -0.5f)
+            return;
+
+        if (_fireMs > diff)
+        {
+            _fireMs -= diff;
+            return;
+        }
+
+        _fireMs = urand(6000, 12000);
+        std::list<Player*> players;
+        me->GetPlayerListInGrid(players, 200.0f);
+        if (!players.empty())
+            Fire();
+    }
+
+private:
+    void Fire()
+    {
+        // the first ranks reach the city, those behind them shoot as far as the spell goes (200 yards)
+        float const angle = me->GetOrientation() + frand(-0.2f, 0.2f);
+        float const dist = me->GetPositionX() < -1200.0f ? frand(90.0f, 180.0f) : frand(130.0f, 190.0f);
+        float const x = me->GetPositionX() + dist * std::cos(angle);
+        float const y = me->GetPositionY() + dist * std::sin(angle);
+        float const z = me->GetMap()->GetHeight(me->GetPhases(), x, y, me->GetPositionZ() + 60.0f, true, 150.0f);
+        if (z <= INVALID_HEIGHT)
+            return;
+
+        if (TempSummon* impact = me->SummonCreature(NPC_CATAPULT_IMPACT_TRIGGER, x, y, z, 0.0f, TEMPSUMMON_TIMED_DESPAWN, 7000))
+        {
+            _impactGuid = impact->GetGUID();
+            me->CastSpell(impact, SPELL_CATAPULT_FIERY_BOULDER, true);
+        }
+    }
+
+    ObjectGuid _impactGuid;
+    uint32 _fireMs = urand(1000, 10000);
+};
+
+/*######
+## npc_gilneas_tunnel_vermin (37889, 37891, 37892, quest 24678 "Knee-Deep")
+## The rats, spiders and maggots of the tunnel beneath Gilneas City bite whoever comes close and slow him down.
+## The Half-Burnt Torch scares them away and frees its bearer.
+######*/
+
+struct npc_gilneas_tunnel_vermin : public ScriptedAI
+{
+    enum
+    {
+        NPC_UNDERGROUND_SPIDER = 37891,
+        SPELL_SWING_TORCH   = 70631,
+        SPELL_DAZED         = 1604,
+        SPELL_STICKY_WEB    = 50295,    // 10% slower, up to five times
+        FLEE_TIME           = 6000,
+        SPOOKED_TIME        = 9000,
+    };
+
+    npc_gilneas_tunnel_vermin(Creature* creature) : ScriptedAI(creature) { }
+
+    void Reset() override
+    {
+        // the core makes every critter passive: it would let go of its prey at once
+        me->SetReactState(REACT_AGGRESSIVE);
+        _hasBitten = false;
+    }
+
+    void DamageDealt(Unit* victim, uint32& damage, DamageEffectType damageType) override
+    {
+        if (damage && damageType == DIRECT_DAMAGE && victim->IsPlayer())
+            _hasBitten = true;  // the slow is cast in UpdateAI, not inside the damage callback
+    }
+
+    void JustRespawned() override
+    {
+        _spookedMs = 0;
+        ScriptedAI::JustRespawned();
+    }
+
+    void AttackStart(Unit* who) override
+    {
+        if (!_spookedMs)
+            ScriptedAI::AttackStart(who);
+    }
+
+    void SpellHit(Unit* caster, SpellInfo const* spell) override
+    {
+        if (spell->Id != SPELL_SWING_TORCH || !me->IsAlive())
+            return;
+
+        me->CombatStop(true);
+        me->DeleteThreatList();
+        _hasBitten = false;
+        caster->RemoveAurasDueToSpell(SPELL_DAZED);
+        caster->RemoveAurasDueToSpell(SPELL_STICKY_WEB);
+        // already running: the next swings only keep it scared
+        if (_spookedMs < SPOOKED_TIME - FLEE_TIME)
+            me->GetMotionMaster()->MoveFleeing(caster, FLEE_TIME);
+        _spookedMs = SPOOKED_TIME;
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        if (_spookedMs)
+        {
+            if (_spookedMs > diff)
+            {
+                _spookedMs -= diff;
+                return;
+            }
+
+            _spookedMs = 0;
+            EnterEvadeMode();
+            return;
+        }
+
+        // the core never lets a critter start a fight by itself
+        if (!me->getVictim() && !me->IsInEvadeMode())
+        {
+            if (_scanMs > diff)
+                _scanMs -= diff;
+            else
+            {
+                _scanMs = urand(800, 1500);
+                if (Player* player = me->SelectNearestPlayerNotGM(8.0f))
+                    if (me->IsValidAttackTarget(player) && me->IsWithinLOSInMap(player))
+                    {
+                        me->SetReactState(REACT_AGGRESSIVE);
+                        AttackStart(player);
+                    }
+            }
+        }
+
+        if (!UpdateVictim())
+            return;
+
+        if (_hasBitten)
+        {
+            _hasBitten = false;
+            if (me->GetEntry() == NPC_UNDERGROUND_SPIDER)
+                DoCastVictim(SPELL_STICKY_WEB, true);
+            else if (roll_chance_i(35))
+                DoCastVictim(SPELL_DAZED, true);
+        }
+
+        DoMeleeAttackIfReady();
+    }
+
+private:
+    bool _hasBitten = false;
+    uint32 _spookedMs = 0;
+    uint32 _scanMs = urand(500, 1500);
+};
 
 struct npc_gilneas_children : public ScriptedAI
 {
@@ -5610,12 +5892,13 @@ private:
 };
 
 /*######
-## Quest 24904 "The Battle for Gilneas City" (ported from LoA-Pandaria-Playerbots, after mopcore gilneas.cpp).
-## Krennan Aranas 38553 ("Let us take back our city!") summons Prince Liam 38218, who gives his speech and leads
-## 30 militia through checkpoints (merchant district, military district, the jail, Greymane Court); each district
-## is held until its Forsaken are cleared or a time cap runs out. At Greymane Court Sylvanas 38469 (25% or time
-## cap) wails, shoots Genn and Liam takes the arrow; every player on the quest within 150 yd of Liam gets credit
-## 38854. Late players can ask Krennan for a teleport to the army.
+## Quest 24904 "The Battle for Gilneas City". Prince Liam 38218 waits on horseback before his army, and speaks as soon as a
+## player takes the quest from Lorna Crowley 37783, or comes to him with it. Speech, charge, Merchant Square, the bridge with Lorna Crowley's
+## cannons, Gorerot at the barricade of Darius Crowley, then Greymane Court, where Liam takes the arrow meant for his father.
+## Routes and pace are the retail ones, but the army waits for the players before each step (sniff published in ShatterCore, gilneas_chapter_4.cpp). Every player on the quest
+## is followed by four Gilnean Militia. The soldiers of both sides fight without killing each other: Liam's own army, the
+## cannons and the players clear the way. When the battle is already on, Krennan Aranas 38553 calls the player and sends him
+## to the army.
 ######*/
 namespace GilneasBattle
 {
@@ -5625,11 +5908,14 @@ namespace GilneasBattle
 
         NPC_PRINCE_LIAM_BATTLE              = 38218,
         NPC_GILNEAN_MILITIA_BATTLE          = 38221,
+        NPC_WORGEN_WARRIOR_BATTLE           = 38348,
         NPC_LORNA_CROWLEY_BATTLE            = 38426,
         NPC_GOREROT                         = 38331,
         NPC_DARIUS_CROWLEY_BATTLE           = 38415,
         NPC_SYLVANAS_BATTLE                 = 38469,
         NPC_GENN_BATTLE                     = 38470,
+        NPC_SOULTETHERED_BANSHEE            = 38473,
+        NPC_PRINCE_LIAM_DYING               = 38474,
         NPC_BATTLE_CREDIT                   = 38854,
         NPC_FORSAKEN_CROSSBOWMAN            = 38210,
         NPC_VILE_ABOMINATION                = 38420,
@@ -5644,18 +5930,22 @@ namespace GilneasBattle
         GOSSIP_ACTION_JOIN_BATTLE           = 1003,
 
         SPELL_SOLDIER_OF_GILNEAS            = 72069,
+        SPELL_BANSHEES_SHIELD               = 72112,
         SPELL_BANSHEE_QUEENS_WAIL           = 72113,
-        // 72116 "Shoot Liam" (cata) showed a grey square instead of the arrow in the 7.3.5 client; Liam's death is
-        // scripted anyway (damage is capped, Kill(me) later), so the shot is only a visual: the plain NPC
-        // "Shoot" 6660 (SpellVisual 10208, an arrow every archer uses).
-        SPELL_SHOOT_LIAM                    = 6660,
+        // 72116 "Shoot Liam" shows a grey square instead of the arrow in the 7.3.5 client: the plain NPC "Shoot" does the visual.
+        SPELL_SHOOT_ARROW                   = 6660,
         SPELL_GREYMANE_TRANSFORM_FX         = 86141,
         SPELL_KNEEL                         = 68442,
         SPELL_GOREROT_SMASH                 = 71774,
         SPELL_GOREROT_THUNDERCLAP           = 8078,
+        SPELL_GUARDIAN_TITLE                = 24183,    // the client reads "<Player's Guardian>" from the creating spell
 
+        SUMMON_PROPERTIES_GUARDIAN          = 61,
         PHASEMASK_BATTLE                    = 262144,
-        MILITIA_COUNT                       = 30,
+        GUARDIANS_PER_PLAYER                = 4,
+        ARMY_WITH_LIAM                      = 4,
+        ARMY_AT_THE_GATE                    = 4,
+        SQUAD_SIZE                          = 2,
 
         // creature_text (Liam: groups 20+, his groups 1/3/4 hold old sniffed rows)
         SAY_LIAM_SPEECH_FIRST               = 20,       // 20..26 speech, 26 = "FOR GILNEAS!!!"
@@ -5665,10 +5955,8 @@ namespace GilneasBattle
         SAY_LIAM_ABOMINATIONS               = 29,
         SAY_LIAM_LORNA                      = 30,
         SAY_LIAM_CROWLEY_AHEAD              = 31,
-        SAY_LIAM_FATHER                     = 32,       // added by SQL 2026_10_04_38 (BT 38369)
-        SAY_LIAM_WE_DID_IT                  = 33,       // BT 38371
-        SAY_LIAM_TOOK_BACK                  = 34,       // BT 38372
         SAY_LIAM_COMBAT                     = 35,       // "Your time is up, Forsaken scum!" / "Gilneas will prevail!"
+        SAY_KRENNAN_JOIN                    = 0,
         SAY_LORNA_CANNONS                   = 0,
         SAY_GOREROT_CRUSH                   = 1,        // group 0 holds EN+DE sniffed rows
         SAY_CROWLEY_CATAPULTS               = 0,
@@ -5678,95 +5966,511 @@ namespace GilneasBattle
         SAY_GENN_LIAM_NO                    = 2,
         SAY_SYLVANAS_ENOUGH                 = 0,
         SAY_SYLVANAS_STUBBORN               = 1,
-        SAY_SYLVANAS_WASTE                  = 2,        // added by SQL 2026_10_04_38 (BT 38370)
+        SAY_SYLVANAS_WASTE                  = 2,
+        SAY_DYING_LIAM_FATHER               = 0,
+        SAY_DYING_LIAM_WE_DID_IT            = 1,
+        SAY_DYING_LIAM_TOOK_BACK            = 2,
 
         ACTION_START_BATTLE                 = 1,
         ACTION_RESET_BATTLE                 = 2,
         ACTION_START_FINALE                 = 3,
+        ACTION_GOREROT_LEAP                 = 4,
+        ACTION_RESUME_AT_THE_BRIDGE         = 5,
+        ACTION_RESUME_AT_THE_BARRICADE      = 6,
+        ACTION_RESUME_AT_THE_COURT          = 7,
 
         DATA_BATTLE_RUNNING                 = 1,
+        DATA_FOLLOWS                        = 2,
+        DATA_QUEST_TAKEN                    = 3,
+        DATA_KILLS                          = 4,
         GUID_BATTLE_LIAM                    = 1,
+        GUID_BATTLE_LEADER                  = 2,
 
-        POINT_CHECKPOINT_BASE               = 100,
-        POINT_FINALE_SHIELD                 = 200,
+        POINT_GOREROT_LANDED                = 1,
+        POINT_SQUAD_OBJECTIVE               = 2,
+        POINT_COURT_RANK                    = 3,
     };
 
-    Position const LiamStartPos = { -1408.661f, 1260.017f, 36.51123f, 1.79f };   // mopcore gilneas.cpp:5126
-    Position const LornaCannonPos = { -1549.20f, 1285.96f, 10.48f, 3.47f };      // mopcore gilneas.cpp:5236
-    // Retail run (map 70.09,51.77): the player mans a cannon at the head of the bridge to the military district and
-    // fires along it at the Vile Abominations standing on it (x -1628..-1667, y ~1305). Facing west.
+    G3D::Vector3 const PathGates[] =
+    {
+        { -1416.94f, 1288.90f, 36.47f }, { -1422.60f, 1314.04f, 36.47f }, { -1430.66f, 1342.41f, 35.37f }, { -1435.96f, 1363.55f, 35.56f },
+        { -1438.50f, 1380.21f, 35.56f }, { -1443.68f, 1401.14f, 35.56f }, { -1465.55f, 1398.72f, 35.81f }, { -1478.80f, 1402.22f, 35.56f },
+        { -1503.92f, 1415.79f, 35.56f }, { -1514.17f, 1419.01f, 35.40f },
+    };
+    G3D::Vector3 const PathSquare[] =
+    {
+        { -1541.94f, 1423.83f, 35.56f }, { -1551.21f, 1413.55f, 35.56f }, { -1551.90f, 1399.52f, 36.47f }, { -1553.29f, 1377.83f, 35.59f },
+        { -1557.17f, 1358.55f, 35.56f }, { -1559.54f, 1335.53f, 35.56f },
+    };
+    G3D::Vector3 const PathStairs[] =
+    {
+        { -1568.49f, 1320.71f, 35.56f }, { -1577.70f, 1318.64f, 34.72f }, { -1596.12f, 1314.50f, 22.92f },
+    };
+    G3D::Vector3 const PathBridge[] =
+    {
+        { -1601.90f, 1313.41f, 19.53f }, { -1613.46f, 1311.24f, 18.86f }, { -1625.02f, 1309.07f, 20.43f }, { -1637.74f, 1307.63f, 19.66f },
+        { -1677.19f, 1307.97f, 19.90f },
+    };
+    G3D::Vector3 const PathBarricade[] =
+    {
+        { -1689.63f, 1304.15f, 19.78f }, { -1713.93f, 1303.93f, 20.30f }, { -1748.51f, 1327.23f, 19.83f }, { -1757.68f, 1344.13f, 19.84f },
+        { -1761.56f, 1366.13f, 19.75f }, { -1731.20f, 1390.25f, 20.54f }, { -1719.91f, 1398.67f, 21.67f },
+    };
+    G3D::Vector3 const PathCourt[] =
+    {
+        { -1730.76f, 1391.18f, 20.72f }, { -1752.71f, 1385.24f, 19.79f }, { -1779.39f, 1379.17f, 19.76f }, { -1788.88f, 1376.65f, 19.87f },
+        { -1800.98f, 1393.22f, 19.77f }, { -1802.33f, 1408.17f, 19.86f }, { -1804.16f, 1423.31f, 19.68f }, { -1806.62f, 1446.45f, 19.00f },
+        { -1807.79f, 1470.31f, 19.15f }, { -1808.11f, 1487.56f, 19.40f }, { -1804.74f, 1511.05f, 19.78f }, { -1800.13f, 1539.63f, 20.90f },
+        { -1799.25f, 1545.64f, 23.10f }, { -1797.49f, 1557.66f, 22.90f }, { -1795.73f, 1569.68f, 20.49f }, { -1780.15f, 1606.23f, 20.48f },
+        { -1755.51f, 1637.60f, 20.46f }, { -1748.92f, 1663.42f, 22.30f }, { -1757.84f, 1676.58f, 22.30f }, { -1762.71f, 1680.46f, 22.30f },
+    };
+    G3D::Vector3 const PathLorna[] =    // from the quay, up to the walls, then down to the head of the bridge
+    {
+        { -1562.30f, 1286.70f, 21.45f }, { -1569.80f, 1285.20f, 26.96f }, { -1575.80f, 1282.20f, 31.90f }, { -1581.80f, 1283.70f, 36.21f },
+        { -1581.80f, 1306.20f, 36.10f }, { -1578.80f, 1312.20f, 34.20f }, { -1599.80f, 1312.20f, 20.65f },
+    };
+    G3D::Vector3 const PathGenn[] =
+    {
+        { -1741.66f, 1662.78f, 22.24f }, { -1709.61f, 1638.80f, 20.80f }, { -1699.16f, 1630.61f, 20.57f },
+    };
+    G3D::Vector3 const PathDyingLiam[] =
+    {
+        { -1684.20f, 1617.44f, 20.49f }, { -1680.27f, 1613.84f, 20.49f },
+    };
+    G3D::Vector3 const PathSylvanasFlees[] =
+    {
+        { -1636.61f, 1620.66f, 21.48f }, { -1631.11f, 1645.55f, 21.65f },
+    };
+
+    // Two soldiers for each, from the farthest group of Forsaken of Merchant Square to the nearest. The vanguard already fights
+    // those at the back (creature spawns); those near the gate, which it leaves alone, come several times in the list.
+    Position const SquadObjectives[] =
+    {
+        { -1543.7f, 1435.1f, 35.9f, 0.0f },
+        { -1534.9f, 1421.8f, 35.6f, 0.0f },
+        { -1551.1f, 1387.9f, 35.7f, 0.0f },
+        { -1509.1f, 1423.6f, 35.6f, 0.0f },
+        { -1547.7f, 1358.5f, 35.6f, 0.0f },
+        { -1516.3f, 1401.6f, 35.6f, 0.0f },
+        { -1478.1f, 1423.3f, 35.6f, 0.0f },
+        { -1471.1f, 1416.7f, 35.6f, 0.0f },
+        { -1442.6f, 1420.9f, 35.6f, 0.0f },
+        { -1540.1f, 1324.6f, 35.6f, 0.0f },
+        { -1502.9f, 1388.1f, 35.6f, 0.0f },
+        { -1491.0f, 1397.7f, 35.6f, 0.0f },
+        { -1401.7f, 1413.6f, 35.6f, 0.0f },
+        { -1522.5f, 1350.6f, 36.0f, 0.0f },
+        { -1436.9f, 1406.5f, 35.6f, 0.0f },
+        { -1497.8f, 1370.2f, 35.6f, 0.0f },
+        { -1445.6f, 1391.5f, 35.6f, 0.0f },
+        { -1487.4f, 1338.8f, 35.6f, 0.0f },
+        { -1487.4f, 1338.8f, 35.6f, 0.0f },
+        { -1406.3f, 1374.1f, 35.6f, 0.0f },
+        { -1476.2f, 1342.5f, 35.6f, 0.0f },
+        { -1391.6f, 1362.8f, 36.4f, 0.0f },
+        { -1434.6f, 1353.1f, 35.7f, 0.0f },
+        { -1434.6f, 1353.1f, 35.7f, 0.0f },
+    };
+
+    // One soldier for each, among those who wait with King Genn at the gate of Greymane Court.
+    Position const CourtObjectives[] =
+    {
+        { -1682.7f, 1595.1f, 20.6f, 0.0f },
+        { -1687.4f, 1589.9f, 20.6f, 0.0f },
+        { -1654.9f, 1621.8f, 20.6f, 0.0f },
+        { -1662.7f, 1620.7f, 20.6f, 0.0f },
+        { -1671.8f, 1702.3f, 20.6f, 0.0f },
+        { -1672.1f, 1705.5f, 20.6f, 0.0f },
+        { -1671.5f, 1618.6f, 20.6f, 0.0f },
+        { -1673.2f, 1619.4f, 20.6f, 0.0f },
+        { -1683.3f, 1607.1f, 20.6f, 0.0f },
+        { -1685.5f, 1605.2f, 20.6f, 0.0f },
+        { -1667.5f, 1649.8f, 20.6f, 0.0f },
+        { -1783.3f, 1593.4f, 20.6f, 0.0f },
+        { -1783.4f, 1601.6f, 20.6f, 0.0f },
+        { -1677.0f, 1657.5f, 20.6f, 0.0f },
+        { -1677.2f, 1654.7f, 20.6f, 0.0f },
+        { -1683.4f, 1626.7f, 20.6f, 0.0f },
+        { -1687.1f, 1625.3f, 20.6f, 0.0f },
+        { -1687.6f, 1632.5f, 20.6f, 0.0f },
+        { -1689.6f, 1628.5f, 20.6f, 0.0f },
+        { -1704.1f, 1615.4f, 20.6f, 0.0f },
+        { -1709.1f, 1616.0f, 20.7f, 0.0f },
+        { -1712.6f, 1616.5f, 20.6f, 0.0f },
+        { -1752.8f, 1627.6f, 20.6f, 0.0f },
+        { -1727.9f, 1654.9f, 20.6f, 0.0f },
+        { -1736.6f, 1661.2f, 20.6f, 0.0f },
+        { -1738.7f, 1660.0f, 20.6f, 0.0f },
+        { -1741.0f, 1655.6f, 20.6f, 0.0f },
+    };
+
+    // Where they stand in ranks once the court is clear, facing Lady Sylvanas, with an aisle for their king.
+    float const CourtRankFacing = 5.58f;
+    Position const CourtRanks[] =
+    {
+        { -1699.0f, 1624.2f, 20.6f, 5.58f },
+        { -1693.8f, 1630.3f, 20.6f, 5.58f },
+        { -1700.6f, 1622.3f, 20.6f, 5.58f },
+        { -1692.2f, 1632.3f, 20.6f, 5.58f },
+        { -1702.2f, 1620.4f, 20.6f, 5.58f },
+        { -1690.6f, 1634.2f, 20.6f, 5.58f },
+        { -1703.9f, 1618.5f, 20.6f, 5.58f },
+        { -1689.0f, 1636.1f, 20.6f, 5.58f },
+        { -1701.7f, 1626.5f, 20.6f, 5.58f },
+        { -1696.5f, 1632.6f, 20.6f, 5.58f },
+        { -1703.3f, 1624.6f, 20.6f, 5.58f },
+        { -1694.9f, 1634.5f, 20.6f, 5.58f },
+        { -1704.9f, 1622.7f, 20.6f, 5.58f },
+        { -1693.3f, 1636.4f, 20.6f, 5.58f },
+        { -1706.5f, 1620.8f, 20.6f, 5.58f },
+        { -1691.7f, 1638.3f, 20.6f, 5.58f },
+        { -1704.4f, 1628.8f, 20.6f, 5.58f },
+        { -1699.2f, 1634.9f, 20.6f, 5.58f },
+        { -1706.0f, 1626.8f, 20.6f, 5.58f },
+        { -1697.6f, 1636.8f, 20.6f, 5.58f },
+        { -1707.6f, 1624.9f, 20.6f, 5.58f },
+        { -1709.2f, 1623.0f, 20.6f, 5.58f },
+        { -1694.4f, 1640.6f, 20.6f, 5.58f },
+        { -1707.0f, 1631.0f, 20.6f, 5.58f },
+        { -1701.9f, 1637.1f, 20.6f, 5.58f },
+        { -1708.6f, 1629.1f, 20.6f, 5.58f },
+        { -1700.3f, 1639.0f, 20.6f, 5.58f },
+        { -1710.3f, 1627.2f, 20.6f, 5.58f },
+    };
+
+    // One on the bridge, two before it: the player mans one and fires along the bridge at the Vile Abominations.
     Position const BridgeCannonPos[] =
     {
-        { -1611.0f, 1305.5f, 18.6f, 3.14f },
-        { -1611.0f, 1310.0f, 18.6f, 3.14f },
-        { -1611.0f, 1314.5f, 18.6f, 3.14f },
+        { -1626.5f, 1314.0f, 21.0f, 3.05f },
+        { -1612.5f, 1306.0f, 18.8f, 3.25f },
+        { -1603.5f, 1317.5f, 19.0f, 2.95f },
     };
-    Position const SylvanasFleePos = { -1634.634f, 1631.859f, 21.21159f, 0.0f }; // mopcore gilneas.cpp:5838
-
-    struct BattleCheckpoint
+    // Those standing back from the bridge, drawn into the open.
+    Position const AbominationWavePos[] =
     {
-        Position Pos;
-        int8 LiamSay;            // on arrival, -1 none
-        uint32 HoldEntry;        // stay until no living creature of this entry is within HoldRadius
-        float HoldRadius;
-        uint32 MaxHoldMs;
+        { -1691.31f, 1323.97f, 18.21f, 0.0f }, { -1686.37f, 1325.34f, 17.36f, 0.0f }, { -1689.80f, 1328.62f, 16.19f, 0.0f },
+        { -1737.03f, 1299.07f, 20.37f, 0.0f }, { -1729.96f, 1332.53f, 20.35f, 0.0f },
     };
+    Position const AbominationWaveDest  = { -1637.74f, 1307.63f, 19.66f, 0.0f };
+    Position const GorerotGroundPos     = { -1707.95f, 1415.44f, 21.67f, 3.89f };
+    Position const GennFightPos         = { -1680.57f, 1613.74f, 20.49f, 0.0f };
+    Position const GennKnockbackPos     = { -1685.19f, 1617.30f, 20.49f, 0.0f };
+    Position const GennGriefPos         = { -1681.09f, 1614.42f, 20.49f, 0.0f };
+    Position const DyingLiamRunPos      = { -1660.79f, 1620.83f, 20.49f, 0.0f };
 
-    BattleCheckpoint const Checkpoints[] =
+    // The first point of a spline is overwritten by the place of the unit: it starts from there.
+    template <size_t N>
+    inline void MoveAlong(Creature* creature, G3D::Vector3 const (&path)[N])
     {
-        // Merchant Square route from the retail run (map coords 65.5,21.8 -> 59.9,23.8 -> 58.9,31.4 -> 67.1,43.8):
-        // through the gate the army goes north into the square, then west and south-west, not straight left.
-        // Forsaken respawn in 60 s and wander: a 45 yd "cleared" check never passed and Liam always waited the full cap.
-        // Clear radius is 25 yd now and the caps shorter (merchant square ~2.2 min in total, retail ~3 min).
-        { { -1447.40f, 1400.30f, 35.64f, 0.0f }, SAY_LIAM_ATTACK,        NPC_FORSAKEN_INFANTRY,    25.0f,  45000 }, // into the square
-        { { -1492.60f, 1409.30f, 35.64f, 0.0f }, -1,                     NPC_FORSAKEN_INFANTRY,    25.0f,  30000 },
-        { { -1556.00f, 1327.00f, 35.64f, 0.0f }, SAY_LIAM_PUSH_BACK,     NPC_FORSAKEN_INFANTRY,    25.0f,  60000 }, // merchant district
-        { { -1606.50f, 1309.89f, 18.15f, 0.0f }, SAY_LIAM_ABOMINATIONS,  NPC_VILE_ABOMINATION,     40.0f,  60000 }, // military district: abominations on the bridge, 30-60 yd; cannons fire
-        // Straight over the bridge (retail map 70.65,65.11), not off to the side at (-1664, 1344).
-        { { -1690.00f, 1306.00f, 19.90f, 0.0f }, SAY_LIAM_CROWLEY_AHEAD, NPC_VILE_ABOMINATION,     25.0f,  30000 },
-        { { -1710.65f, 1409.97f, 21.75f, 0.0f }, -1,                     NPC_GOREROT,              80.0f, 180000 }, // the jail
-        { { -1763.86f, 1510.76f, 26.31f, 0.0f }, -1,                     0,                         0.0f,   5000 },
-        { { -1732.65f, 1596.46f, 20.57f, 0.0f }, -1,                     0,                         0.0f,   6000 }, // Greymane Court
-        { { -1690.00f, 1615.00f, 20.50f, 0.0f }, -1,                     NPC_SYLVANAS_BATTLE,     100.0f, 120000 }, // Sylvanas
-    };
+        std::vector<G3D::Vector3> points;
+        points.emplace_back(creature->GetPositionX(), creature->GetPositionY(), creature->GetPositionZ());
+        points.insert(points.end(), path, path + N);
+        creature->SetWalk(false);
+        creature->GetMotionMaster()->Clear();
+        creature->GetMotionMaster()->MoveSmoothPath(0, points.data(), points.size(), false);
+    }
 
-    uint8 const CheckpointCount = uint8(sizeof(Checkpoints) / sizeof(Checkpoints[0]));
-    uint8 const CheckpointMilitary = 3;
-    uint8 const CheckpointJail = 5;
-    uint8 const CheckpointCourt = 7;
-    uint8 const CheckpointSylvanas = 8;
-    // t439 build 6: the march stalled in combat between checkpoints (the leg timer only ran out of combat) and the
-    // 25-min cap fired right after the 4th checkpoint. Liam now marches passive, legs are capped in or out of combat,
-    // and the cap runs from the march start: worst case 9 legs x 120 s + holds 611 s = ~28 min < 40 min.
-    uint32 const LegTimeoutMs = 120000;     // a leg that takes longer is finished by a short teleport (stall guard)
-    uint32 const BattleTimeoutMs = 2400000; // 40 min after the march starts: the battle is abandoned without credit
+    // The city is wider than what a search covers: Liam makes himself known here when he is spawned.
+    static ObjectGuid BattleLiamGuid;
+
+    inline Creature* GetBattleLiam(Creature* from)
+    {
+        Creature* liam = ObjectAccessor::GetCreature(*from, BattleLiamGuid);
+        return liam && liam->IsAlive() && liam->IsAIEnabled ? liam : nullptr;
+    }
+
+    // The soldiers placed in the city keep the battle going around the players: they never bring each other down.
+    inline bool IsSparringPartner(Unit* attacker)
+    {
+        Creature* soldier = attacker ? attacker->ToCreature() : nullptr;
+        if (!soldier)
+            return false;
+
+        switch (soldier->GetEntry())
+        {
+            case NPC_GILNEAN_MILITIA_BATTLE:
+                return !soldier->IsAIEnabled || !soldier->AI()->GetData(DATA_KILLS);
+            case NPC_WORGEN_WARRIOR_BATTLE:
+            case NPC_FORSAKEN_INFANTRY:
+            case NPC_FORSAKEN_CROSSBOWMAN:
+            case NPC_VILE_ABOMINATION:
+            case NPC_SOULTETHERED_BANSHEE:
+                return true;
+            default:
+                return false;
+        }
+    }
 }
 
-// Gilnean Militia 38221 summoned by Liam for 24904. With the default AI a militiaman evaded home after each kill
-// (Unit::Attack refuses while evading), so he strolled back while Liam fought, and stood idle with a victim out of
-// reach. In the battle he skips evade, picks the next Forsaken himself and builds threat so the Forsaken fight the
-// army, not only Liam and the players. Static spawns keep plain ScriptedAI behaviour.
-struct npc_gilnean_militia_battle : public ScriptedAI
+namespace GilneasBattle
 {
-    npc_gilnean_militia_battle(Creature* creature) : ScriptedAI(creature) { }
-
-    Creature* GetLiam() const
+    // The fights never end in the streets, but Greymane Court is cleared for good: a group coming back there, in the middle of the
+    // last fight, kills the players. Liam calls the fallen back at the end, the half hour is only a safety net.
+    inline void StayDown(Creature* fallen)
     {
-        if (!me->isSummon())
-            return nullptr;
-        Unit* summoner = me->ToTempSummon()->GetSummoner();
-        return summoner && summoner->GetEntry() == GilneasBattle::NPC_PRINCE_LIAM_BATTLE ? summoner->ToCreature() : nullptr;
+        if (fallen->GetExactDist2d(-1700.0f, 1630.0f) > 120.0f)
+            return;
+
+        Creature* liam = GetBattleLiam(fallen);
+        if (liam && liam->AI()->GetData(DATA_BATTLE_RUNNING))
+            fallen->SetRespawnTime(30 * MINUTE);
+    }
+}
+
+// Forsaken Infantry 38192, Forsaken Crossbowman 38210, Vile Abomination 38420, Worgen Warrior 38348.
+struct npc_gilneas_battle_fighter : public ScriptedAI
+{
+    npc_gilneas_battle_fighter(Creature* creature) : ScriptedAI(creature) { }
+
+    void AttackStart(Unit* who) override
+    {
+        if (who && me->Attack(who, !Shoots(who)))
+            Chase(who);
+    }
+
+    void JustDied(Unit* /*killer*/) override
+    {
+        if (!IsGilnean())
+            GilneasBattle::StayDown(me);
+    }
+
+    void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType /*dmgType*/) override
+    {
+        if (GilneasBattle::IsSparringPartner(attacker) && me->HealthBelowPctDamaged(80, damage))
+            damage = 0;
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        if (!me->getVictim())
+        {
+            // they stand still, nothing else would make them notice an enemy a few steps away
+            if (_scanMs <= diff)
+            {
+                _scanMs = urand(1500, 3000);
+                if (!me->IsInEvadeMode())
+                    if (Unit* enemy = FindEnemy())
+                        AttackStart(enemy);
+            }
+            else
+                _scanMs -= diff;
+        }
+        else
+        {
+            HoldAggro(diff);
+            HoldGround(diff);
+        }
+
+        if (!UpdateVictim())
+            return;
+
+        if (me->GetEntry() == GilneasBattle::NPC_FORSAKEN_CROSSBOWMAN && !me->IsWithinMeleeRange(me->getVictim()))
+        {
+            if (_shootMs <= diff)
+            {
+                _shootMs = urand(2300, 3500);
+                DoCastVictim(GilneasBattle::SPELL_SHOOT_ARROW, true);
+            }
+            else
+                _shootMs -= diff;
+            return;
+        }
+
+        DoMeleeAttackIfReady();
+    }
+
+protected:
+    bool IsGilnean() const
+    {
+        return me->GetEntry() == GilneasBattle::NPC_GILNEAN_MILITIA_BATTLE || me->GetEntry() == GilneasBattle::NPC_WORGEN_WARRIOR_BATTLE;
+    }
+
+    // Lady Sylvanas and the banshees who shield her are left to the players and their guardians.
+    static bool IsForThePlayers(Unit* target)
+    {
+        return target->GetEntry() == GilneasBattle::NPC_SOULTETHERED_BANSHEE || target->GetEntry() == GilneasBattle::NPC_SYLVANAS_BATTLE;
+    }
+
+    bool Shoots(Unit* target) const
+    {
+        return me->GetEntry() == GilneasBattle::NPC_FORSAKEN_CROSSBOWMAN && !me->IsWithinDistInMap(target, 8.0f);
+    }
+
+    // From his own side, a little apart from the others: a plain chase stacks a whole group on one spot.
+    void Chase(Unit* target)
+    {
+        if (Shoots(target))
+            me->GetMotionMaster()->MoveChase(target, 20.0f);
+        else
+            me->GetMotionMaster()->MoveChase(target, 0.5f, target->GetRelativeAngle(me) + frand(-0.7f, 0.7f));
+    }
+
+    // Once at arm's length he stands and fights: two men who both keep looking for their place around the other never stop running.
+    void HoldGround(uint32 diff)
+    {
+        if (_groundMs > diff)
+        {
+            _groundMs -= diff;
+            return;
+        }
+
+        _groundMs = 400;
+        Unit* target = me->getVictim();
+        if (!target)
+            return;
+
+        bool const inReach = Shoots(target) ? me->IsWithinDistInMap(target, 24.0f) && me->IsWithinLOSInMap(target) : me->IsWithinMeleeRange(target);
+        bool const chasing = me->GetMotionMaster()->GetCurrentMovementGeneratorType() == CHASE_MOTION_TYPE;
+        if (inReach && chasing)
+        {
+            me->GetMotionMaster()->Clear();
+            me->StopMoving();
+            me->SetFacingToObject(target);
+        }
+        else if (!inReach && !chasing)
+            Chase(target);
+    }
+
+    // The soldiers before the players: these are only noticed from up close.
+    virtual Unit* FindEnemy()
+    {
+        using namespace GilneasBattle;
+
+        float const range = me->GetEntry() == NPC_FORSAKEN_CROSSBOWMAN ? 30.0f : 20.0f;
+        Unit* enemy = me->SelectNearestTarget(range);
+        if (!enemy || !enemy->IsPlayer() || IsGilnean())
+            return enemy && IsForThePlayers(enemy) ? nullptr : enemy;
+
+        for (uint32 entry : { uint32(NPC_GILNEAN_MILITIA_BATTLE), uint32(NPC_WORGEN_WARRIOR_BATTLE) })
+            if (Creature* soldier = me->FindNearestCreature(entry, range))
+                if (me->IsValidAttackTarget(soldier))
+                    return soldier;
+        return me->IsWithinDistInMap(enemy, 10.0f) ? enemy : nullptr;
+    }
+
+    // A player who hits the enemy of a Gilnean does not get it on his back.
+    void HoldAggro(uint32 diff)
+    {
+        if (_threatMs > diff)
+        {
+            _threatMs -= diff;
+            return;
+        }
+
+        _threatMs = 1000;
+        if (IsGilnean())
+            if (Creature* enemy = me->getVictim() ? me->getVictim()->ToCreature() : nullptr)
+                enemy->AddThreat(me, 400.0f);
+    }
+
+    uint32 _scanMs = 1000;
+    uint32 _shootMs = 500;
+    uint32 _threatMs = 1000;
+    uint32 _groundMs = 400;
+};
+
+// Gilnean Militia 38221: a soldier of the city, a man of Liam's army once the assault is given, or the guardian of a player.
+struct npc_gilnean_militia_battle : public npc_gilneas_battle_fighter
+{
+    npc_gilnean_militia_battle(Creature* creature) : npc_gilneas_battle_fighter(creature) { }
+
+    void JustRespawned() override
+    {
+        _leaderGuid.Clear();
+        _rank = nullptr;
+        _assaultMs = 0;
+        me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_NPC);
+        npc_gilneas_battle_fighter::JustRespawned();
+    }
+
+    void SetGUID(ObjectGuid const& guid, int32 id) override
+    {
+        if (id != GilneasBattle::GUID_BATTLE_LEADER)
+            return;
+
+        _leaderGuid = guid;
+        _angle = frand(0.6f, 1.4f) * float(M_PI);
+        _distance = guid.IsPlayer() ? frand(2.0f, 4.0f) : frand(3.0f, 11.0f);
+
+        // a guardian of this level hits for about ten: these four clear the way of their player through the city
+        if (guid.IsPlayer())
+        {
+            me->SetModifierValue(UNIT_MOD_DAMAGE_MAINHAND, BASE_VALUE, me->GetModifierValue(UNIT_MOD_DAMAGE_MAINHAND, BASE_VALUE) + 22.0f);
+            me->UpdateDamagePhysical(BASE_ATTACK);
+        }
+    }
+
+    uint32 GetData(uint32 type) const override
+    {
+        if (type == GilneasBattle::DATA_KILLS)
+            return uint32(!_leaderGuid.IsEmpty() || _rank);
+        return type == GilneasBattle::DATA_FOLLOWS ? uint32(!_leaderGuid.IsEmpty()) : 0;
+    }
+
+    // Straight to the group of Forsaken given to the squad: nobody stops him on the way, or the first ones met would hold the
+    // whole army at the gate.
+    void Assault(Position const& objective, uint32 delayMs)
+    {
+        _objective = objective;
+        _departMs = delayMs;
+        _assaultMs = 60000;
+        me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_NPC);
+    }
+
+    // The men of the king clear the court of its Forsaken, then fall in.
+    void StormTheCourt(Position const& objective, uint32 delayMs, Position const* rank)
+    {
+        Assault(objective, delayMs);
+        _rank = rank;
+
+        // about 800 health for each Forsaken: the court is taken in half a minute, not in an endless brawl like the streets
+        me->SetBaseWeaponDamage(BASE_ATTACK, MINDAMAGE, 75.0f);
+        me->SetBaseWeaponDamage(BASE_ATTACK, MAXDAMAGE, 95.0f);
+        me->UpdateDamagePhysical(BASE_ATTACK);
+    }
+
+    void MovementInform(uint32 type, uint32 id) override
+    {
+        if (type != POINT_MOTION_TYPE)
+            return;
+
+        if (id == GilneasBattle::POINT_SQUAD_OBJECTIVE && _assaultMs)
+            _assaultMs = 1;
+        else if (id == GilneasBattle::POINT_COURT_RANK)
+            me->SetFacingTo(GilneasBattle::CourtRankFacing);
+    }
+
+    Unit* FindEnemy() override
+    {
+        using namespace GilneasBattle;
+
+        if (!_rank)
+            return npc_gilneas_battle_fighter::FindEnemy();
+
+        Creature* nearest = nullptr;
+        for (uint32 entry : { uint32(NPC_FORSAKEN_INFANTRY), uint32(NPC_FORSAKEN_CROSSBOWMAN) })
+            if (Creature* enemy = me->FindNearestCreature(entry, 60.0f, true))
+                if (enemy->GetExactDist2d(-1700.0f, 1630.0f) < 120.0f && me->IsValidAttackTarget(enemy) && (!nearest || me->GetDistance(enemy) < me->GetDistance(nearest)))
+                    nearest = enemy;
+
+        if (!nearest && !me->IsWithinDist2d(_rank->GetPositionX(), _rank->GetPositionY(), 2.0f))
+        {
+            me->SetHomePosition(*_rank);
+            me->SetWalk(false);
+            me->GetMotionMaster()->MovePoint(POINT_COURT_RANK, *_rank);
+        }
+        return nearest;
     }
 
     void EnterEvadeMode() override
     {
-        if (!GetLiam())
+        if (_leaderGuid.IsEmpty())
         {
-            ScriptedAI::EnterEvadeMode();
+            npc_gilneas_battle_fighter::EnterEvadeMode();
             return;
         }
 
-        // No walk home: drop combat and let the next scan (or Liam's regroup) take over.
+        // no walk home: the next scan picks another enemy or falls back in behind the leader
         me->CombatStop(true);
         me->DeleteThreatList();
         _scanMs = 0;
@@ -5774,643 +6478,1032 @@ struct npc_gilnean_militia_battle : public ScriptedAI
 
     void AttackStart(Unit* who) override
     {
-        if (!GetLiam())
+        if (who && !_leaderGuid.IsPlayer() && IsForThePlayers(who))
+            return;
+
+        if (_leaderGuid.IsEmpty())
         {
-            ScriptedAI::AttackStart(who);
+            npc_gilneas_battle_fighter::AttackStart(who);
             return;
         }
 
-        // Surround the target, each from his own side: plain chase stacked the whole army on one spot.
-        // The chase generator ignores the angle when the offset is 0 (contact point), so keep a small offset,
-        // still inside melee range.
+        // each from his own side, or the whole army stacks on one spot
         if (who && me->Attack(who, true))
-            me->GetMotionMaster()->MoveChase(who, 0.5f, frand(0.0f, 2.0f * float(M_PI)));
+            Chase(who);
     }
 
     void UpdateAI(uint32 diff) override
     {
-        Creature* liam = GetLiam();
-        if (liam && liam->IsAlive())
+        if (_assaultMs)
         {
-            if (_scanMs <= diff)
-            {
-                _scanMs = 1000;
-                Unit* victim = me->getVictim();
-                // Left behind (Liam marched on while we fought): drop the fight and catch up, Liam's regroup
-                // tick sets the follow.
-                if (!me->IsWithinDistInMap(liam, 35.0f))
-                {
-                    if (me->isInCombat() || victim)
-                    {
-                        me->CombatStop(true);
-                        me->DeleteThreatList();
-                        me->GetMotionMaster()->MoveFollow(liam, 3.0f, frand(0.0f, 2.0f * float(M_PI)));
-                    }
-                }
-                else if (!victim || !victim->IsAlive() || !liam->IsWithinDistInMap(victim, 35.0f))
-                {
-                    // Only fight around Liam, or the army scatters over the district.
-                    Unit* enemy = me->SelectNearestTarget(liam->isInCombat() ? 30.0f : 12.0f);
-                    if (enemy && !liam->IsWithinDistInMap(enemy, 30.0f))
-                        enemy = nullptr;
-                    if (!enemy && liam->isInCombat())
-                        enemy = liam->getVictim();
-                    if (enemy && enemy->IsAlive())
-                        AttackStart(enemy);
-                }
-                else if (victim->GetTypeId() == TYPEID_UNIT)
-                    victim->AddThreat(me, 25.0f); // hold aggro: ~25 threat/s each militiaman
-            }
-            else
-                _scanMs -= diff;
+            UpdateAssault(diff);
+            return;
         }
 
-        if (!UpdateVictim())
+        if (_leaderGuid.IsEmpty())
+        {
+            npc_gilneas_battle_fighter::UpdateAI(diff);
             return;
+        }
 
-        DoMeleeAttackIfReady();
+        if (_scanMs <= diff)
+        {
+            _scanMs = 1000;
+            Follow();
+        }
+        else
+            _scanMs -= diff;
+
+        HoldGround(diff);
+        if (UpdateVictim())
+            DoMeleeAttackIfReady();
     }
 
 private:
-    uint32 _scanMs = 0;
+    void UpdateAssault(uint32 diff)
+    {
+        if (_departMs)
+        {
+            _departMs = _departMs > diff ? _departMs - diff : 0;
+            if (!_departMs)
+            {
+                me->SetWalk(false);
+                me->GetMotionMaster()->MovePoint(GilneasBattle::POINT_SQUAD_OBJECTIVE, _objective);
+            }
+            return;
+        }
+
+        _assaultMs = _assaultMs > diff ? _assaultMs - diff : 0;
+        if (_assaultMs)
+            return;
+
+        me->SetHomePosition(_objective);
+        me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_NPC);
+        _scanMs = 0;
+    }
+
+    void Follow()
+    {
+        Unit* leader = ObjectAccessor::GetUnit(*me, _leaderGuid);
+        if (_leaderGuid.IsPlayer() && (!leader || leader->ToPlayer()->GetQuestStatus(GilneasBattle::QUEST_THE_BATTLE_FOR_GILNEAS_CITY) != QUEST_STATUS_INCOMPLETE))
+        {
+            me->DespawnOrUnsummon(3000);
+            return;
+        }
+        if (!leader || !leader->IsAlive())
+            return;
+
+        // a player crossing the city on a mount, or sent to the army by Krennan
+        if (leader->IsPlayer() && !me->IsWithinDistInMap(leader, 70.0f))
+        {
+            me->CombatStop(true);
+            me->NearTeleportTo(leader->GetPositionX(), leader->GetPositionY(), leader->GetPositionZ(), leader->GetOrientation());
+        }
+
+        // whoever hits the player is called to order by one of his men
+        for (Unit* attacker : *leader->getAttackers())
+            if (attacker->IsCreature() && attacker->IsAlive() && attacker->getVictim() == leader && me->IsWithinDistInMap(attacker, 40.0f))
+            {
+                attacker->AddThreat(me, 1000.0f);
+                if (me->getVictim() != attacker)
+                    AttackStart(attacker);
+                return;
+            }
+
+        Unit* victim = me->getVictim();
+        if (victim && victim->IsAlive() && me->IsWithinDistInMap(leader, 40.0f))
+        {
+            if (victim->IsCreature())
+                victim->AddThreat(me, 400.0f);
+            return;
+        }
+
+        if (victim)
+        {
+            me->CombatStop(true);
+            me->DeleteThreatList();
+        }
+
+        if (me->IsWithinDistInMap(leader, 35.0f))
+        {
+            Unit* enemy = leader->getVictim();
+            if (!enemy || !enemy->IsAlive() || !me->IsValidAttackTarget(enemy))
+                enemy = me->SelectNearestTarget(leader->isInCombat() ? 25.0f : 12.0f);
+            // his men follow the player on a banshee, they do not choose it for him
+            if (enemy && IsForThePlayers(enemy) && enemy != leader->getVictim())
+                enemy = nullptr;
+            if (enemy && enemy->IsAlive() && leader->IsWithinDistInMap(enemy, 30.0f))
+            {
+                AttackStart(enemy);
+                return;
+            }
+        }
+
+        me->SetHomePosition(leader->GetPosition());
+        if (me->GetMotionMaster()->GetCurrentMovementGeneratorType() != FOLLOW_MOTION_TYPE)
+        {
+            me->SetWalk(false);
+            me->GetMotionMaster()->MoveFollow(leader, _distance, _angle);
+        }
+    }
+
+    ObjectGuid _leaderGuid;
+    Position _objective;
+    Position const* _rank = nullptr;
+    uint32 _departMs = 0;
+    uint32 _assaultMs = 0;
+    float _angle = 0.0f;
+    float _distance = 3.0f;
 };
 
-// Prince Liam Greymane 38218: the battle leader when summoned by Krennan; a plain fighter as the static spawn.
+namespace GilneasBattle
+{
+    inline std::vector<Creature*> GetGuardians(Player* player)
+    {
+        std::vector<Creature*> guards;
+        for (ObjectGuid const& guid : player->m_Controlled)
+            if (Creature* guard = ObjectAccessor::GetCreature(*player, guid))
+                if (guard->GetEntry() == NPC_GILNEAN_MILITIA_BATTLE && guard->IsAlive())
+                    guards.push_back(guard);
+        return guards;
+    }
+
+    // Four Gilnean Militia follow every player on the quest, wherever he is in the city: the missing ones come back at his side.
+    inline void CallGuardians(Player* player)
+    {
+        if (!player->IsAlive() || !player->IsInWorld() || player->GetMapId() != 654 || !(player->GetPhaseMask() & PHASEMASK_BATTLE)
+            || player->GetQuestStatus(QUEST_THE_BATTLE_FOR_GILNEAS_CITY) != QUEST_STATUS_INCOMPLETE)
+            return;
+
+        SummonPropertiesEntry const* properties = sSummonPropertiesStore.LookupEntry(SUMMON_PROPERTIES_GUARDIAN);
+        for (size_t count = GetGuardians(player).size(); count < GUARDIANS_PER_PLAYER; ++count)
+        {
+            Position pos;
+            float x, y, z;
+            player->GetNearPoint(player, x, y, z, 0.0f, 3.0f, player->GetOrientation() + float(M_PI) + frand(-1.2f, 1.2f));
+            pos.Relocate(x, y, z, player->GetOrientation());
+            TempSummon* guard = player->SummonCreature(NPC_GILNEAN_MILITIA_BATTLE, pos, ObjectGuid::Empty, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 5000, 0, properties);
+            if (!guard)
+                return;
+            guard->SetUInt32Value(UNIT_FIELD_CREATED_BY_SPELL, SPELL_GUARDIAN_TITLE);
+            guard->AI()->SetGUID(player->GetGUID(), GUID_BATTLE_LEADER);
+        }
+    }
+}
+
+// The guardians are lost when the player logs out: they are back at his side a few seconds after he returns.
+class player_gilneas_battle_guardians : public PlayerScript
+{
+public:
+    player_gilneas_battle_guardians() : PlayerScript("player_gilneas_battle_guardians") { }
+
+    void OnLogin(Player* player) override
+    {
+        if (player->GetMapId() == 654 && player->GetQuestStatus(GilneasBattle::QUEST_THE_BATTLE_FOR_GILNEAS_CITY) == QUEST_STATUS_INCOMPLETE)
+            player->AddDelayedEvent(4000, [player]() -> void { GilneasBattle::CallGuardians(player); });
+    }
+};
+
+// 71388 - Rapier of the Gilnean Patriots: rallies the guardians of the player and inspires them with him.
+class spell_gilneas_rapier_of_the_patriots : public SpellScript
+{
+    PrepareSpellScript(spell_gilneas_rapier_of_the_patriots);
+
+    void HandleAfterCast()
+    {
+        Player* player = GetCaster()->ToPlayer();
+        if (!player)
+            return;
+
+        GilneasBattle::CallGuardians(player);
+        for (Creature* guard : GilneasBattle::GetGuardians(player))
+            player->AddAura(GetSpellInfo()->Id, guard);
+    }
+
+    void Register() override
+    {
+        AfterCast += SpellCastFn(spell_gilneas_rapier_of_the_patriots::HandleAfterCast);
+    }
+};
+
+// Prince Liam Greymane 38218, before the gates of the city: runs the whole battle.
 struct npc_prince_liam_greymane_gilneas : public ScriptedAI
 {
-    npc_prince_liam_greymane_gilneas(Creature* creature) : ScriptedAI(creature), _summons(creature) { }
-
-    void Reset() override
+    npc_prince_liam_greymane_gilneas(Creature* creature) : ScriptedAI(creature)
     {
-        if (_started)
-            return;
-        _leader = me->isSummon();
+        GilneasBattle::BattleLiamGuid = me->GetGUID();
+        me->SetReactState(REACT_PASSIVE);
+    }
+
+    void JustRespawned() override
+    {
+        ScriptedAI::JustRespawned();
+        _scheduler.CancelAll();
+        _running = false;
+        _marching = false;
+        _finale = false;
+        _emptyMs = 0;
+        _gorerotMs = 0;
+        _stormed = false;
+        _fallenBanshees.clear();
+        _army.clear();
+        _actors.clear();
+        me->SetVisible(true);
+        me->SetReactState(REACT_PASSIVE);
     }
 
     void DoAction(int32 action) override
     {
         using namespace GilneasBattle;
 
-        if (action == ACTION_START_BATTLE && _leader && !_started)
+        if (action == ACTION_START_BATTLE && !_running)
             StartBattle();
-        else if (action == ACTION_START_FINALE && _started && !_finale)
+        else if (action == ACTION_START_FINALE && _running && !_finale)
             StartFinale();
-        else if (action == ACTION_RESET_BATTLE)
-            EndBattle(false);
+        else if (action >= ACTION_RESUME_AT_THE_BRIDGE && action <= ACTION_RESUME_AT_THE_COURT && !_running)
+            Resume(action);
+        else if (action == ACTION_RESET_BATTLE && _running)
+            EndBattle();
     }
 
     uint32 GetData(uint32 type) const override
     {
-        return type == GilneasBattle::DATA_BATTLE_RUNNING ? uint32(_started && !_ended) : 0;
+        return type == GilneasBattle::DATA_BATTLE_RUNNING ? uint32(_running) : 0;
+    }
+
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/) override
+    {
+        // the prince does not fall before his time
+        if (me->HealthBelowPctDamaged(30, damage))
+            damage = 0;
+    }
+
+    void EnterEvadeMode() override
+    {
+        me->CombatStop(true);
+        me->DeleteThreatList();
+        if (_running && !_marching)
+            me->GetMotionMaster()->MovePoint(0, me->GetHomePosition());
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        _scheduler.Update(diff);
+
+        if (!_running)
+        {
+            if (_scanMs <= diff)
+            {
+                _scanMs = 2000;
+                std::list<Player*> players;
+                me->GetPlayerListInGrid(players, 30.0f);
+                for (Player* player : players)
+                    if (player->IsAlive() && player->GetQuestStatus(GilneasBattle::QUEST_THE_BATTLE_FOR_GILNEAS_CITY) == QUEST_STATUS_INCOMPLETE)
+                    {
+                        StartBattle();
+                        break;
+                    }
+            }
+            else
+                _scanMs -= diff;
+            return;
+        }
+
+        if (_marching)
+        {
+            if (me->movespline->Finalized())
+            {
+                _marching = false;
+                me->Dismount();
+                me->SetHomePosition(me->GetPosition());
+                me->SetReactState(REACT_AGGRESSIVE);
+            }
+            return;
+        }
+
+        if (me->GetReactState() != REACT_AGGRESSIVE)
+            return;
+
+        if (_scanMs <= diff)
+        {
+            _scanMs = 1500;
+            Position const& post = me->GetHomePosition();
+            if (me->getVictim() && !me->IsWithinDist2d(post.GetPositionX(), post.GetPositionY(), 30.0f))
+                EnterEvadeMode();
+            else if (!me->getVictim())
+                if (Unit* enemy = me->SelectNearestTarget(18.0f))
+                    AttackStart(enemy);
+        }
+        else
+            _scanMs -= diff;
+
+        if (UpdateVictim())
+            DoMeleeAttackIfReady();
+    }
+
+private:
+    template <size_t N>
+    void March(G3D::Vector3 const (&path)[N])
+    {
+        me->CombatStop(true);
+        me->DeleteThreatList();
+        me->SetReactState(REACT_PASSIVE);
+        me->SetSpeed(MOVE_RUN, 1.14286f, true);
+        GilneasBattle::MoveAlong(me, path);
+        _marching = true;
+    }
+
+    // The characters of the story are spawned in the city: found once, and sent back to their place when the battle is over.
+    Creature* Actor(uint32 entry)
+    {
+        auto itr = _actors.find(entry);
+        if (itr != _actors.end())
+            return ObjectAccessor::GetCreature(*me, itr->second);
+
+        Creature* actor = me->FindNearestCreature(entry, 300.0f, true);
+        if (actor)
+            _actors[entry] = actor->GetGUID();
+        return actor;
+    }
+
+    void ActorTalk(uint32 entry, uint8 group)
+    {
+        if (Creature* actor = Actor(entry))
+            actor->AI()->Talk(group);
+    }
+
+    void At(uint32 ms, std::function<void()> action)
+    {
+        _scheduler.Schedule(std::chrono::milliseconds(ms), [action](TaskContext /*context*/) { action(); });
     }
 
     void StartBattle()
     {
         using namespace GilneasBattle;
 
-        _started = true;
-        _battleMs = 0;
-        // Players on foot outran by Liam (template run speed ~1.5x a player): lead at player pace.
-        me->SetSpeed(MOVE_RUN, 1.0f, true);
-        me->SetReactState(REACT_AGGRESSIVE);
-        DoCast(me, SPELL_SOLDIER_OF_GILNEAS, true);
-
-        // The army gathers around Liam during the speech.
-        for (uint8 i = 0; i < MILITIA_COUNT; ++i)
-        {
-            float x, y, z;
-            me->GetNearPoint(me, x, y, z, 0.0f, frand(3.0f, 12.0f), me->GetOrientation() + float(M_PI) + frand(-1.5f, 1.5f));
-            if (TempSummon* militia = me->SummonCreature(NPC_GILNEAN_MILITIA_BATTLE, x, y, z, me->GetOrientation(), TEMPSUMMON_MANUAL_DESPAWN))
-                militia->SetHomePosition(militia->GetPosition());
-        }
-
-        // Speech (mopcore timings), then the march. Players have about a minute to join.
-        uint32 delayMs = 5000;
-        uint32 const gaps[] = { 10000, 10000, 12000, 10000, 12000, 5500, 1500 };
-        for (uint8 line = SAY_LIAM_SPEECH_FIRST; line <= SAY_LIAM_SPEECH_LAST; ++line)
-        {
-            _scheduler.Schedule(std::chrono::milliseconds(delayMs), [this, line](TaskContext /*context*/) { Talk(line); });
-            delayMs += gaps[line - SAY_LIAM_SPEECH_FIRST];
-        }
-
-        _scheduler.Schedule(std::chrono::milliseconds(delayMs), [this](TaskContext /*context*/)
-        {
-            for (ObjectGuid guid : _summons)
-                if (Creature* militia = ObjectAccessor::GetCreature(*me, guid))
-                    militia->HandleEmoteCommand(EMOTE_ONESHOT_BATTLE_ROAR);
-            _marching = true;
-            _checkpoint = 0;
-            MoveToCheckpoint();
-        });
-
-        // Keep the army together and the morale aura up.
-        _scheduler.Schedule(3s, [this](TaskContext context)
-        {
-            KeepArmyTogether();
-            if (!me->HasAura(SPELL_SOLDIER_OF_GILNEAS))
-                DoCast(me, SPELL_SOLDIER_OF_GILNEAS, true);
-            if (!_ended)
-                context.Repeat(1500ms);
-        });
-    }
-
-    void KeepArmyTogether()
-    {
-        uint8 index = 0;
-        for (ObjectGuid guid : _summons)
-        {
-            Creature* militia = ObjectAccessor::GetCreature(*me, guid);
-            ++index;
-            // _summons also holds Lorna and the Emberstone Cannons: those must not be dragged along with the army.
-            if (!militia || !militia->IsAlive() || militia->GetEntry() != GilneasBattle::NPC_GILNEAN_MILITIA_BATTLE)
-                continue;
-
-            // Target picking lives in npc_gilnean_militia_battle; here only regroup the idle ones.
-            militia->SetHomePosition(me->GetPosition());
-            if (militia->isInCombat() || militia->getVictim())
-                continue;
-
-            if (militia->GetMotionMaster()->GetCurrentMovementGeneratorType() != FOLLOW_MOTION_TYPE || !militia->IsWithinDistInMap(me, 30.0f))
-                militia->GetMotionMaster()->MoveFollow(me, 2.0f + float(index % 6) * 1.5f, float(M_PI) / 2.0f + float(index) * float(M_PI) / float(GilneasBattle::MILITIA_COUNT));
-        }
-    }
-
-    void MoveToCheckpoint(bool newLeg = true)
-    {
-        using namespace GilneasBattle;
-
-        if (_checkpoint >= CheckpointCount)
-            return;
-
-        if (newLeg)
-            _legMs = 0;
-        _holding = false;
-        // Lead the march: do not stop to duel every Forsaken on the way (the militia fight); fight at the checkpoints.
+        _running = true;
+        me->setActive(true);
         me->SetReactState(REACT_PASSIVE);
-        if (me->isInCombat())
-            me->CombatStop(true);
-        me->SetWalk(false);
-        me->GetMotionMaster()->MovePoint(POINT_CHECKPOINT_BASE + _checkpoint, Checkpoints[_checkpoint].Pos);
+
+        std::list<Creature*> soldiers;
+        me->GetCreatureListWithEntryInGrid(soldiers, NPC_GILNEAN_MILITIA_BATTLE, 50.0f);
+        soldiers.remove_if([](Creature* soldier) { return !soldier->IsAlive() || soldier->isSummon(); });
+        soldiers.sort([this](Creature* a, Creature* b) { return me->GetExactDist2dSq(a) < me->GetExactDist2dSq(b); });
+        for (Creature* soldier : soldiers)
+            _army.push_back(soldier->GetGUID());
+
+        // the first words come right after the quest is taken
+        uint32 const speech[] = { 3000, 11100, 22500, 33800, 45100, 56500, 60700 };
+        for (uint8 i = 0; i < uint8(std::size(speech)); ++i)
+            At(speech[i], [this, i] { Talk(SAY_LIAM_SPEECH_FIRST + i); });
+        At(60700, [this] { Charge(); });
+
+        LookAfterPlayers();
     }
 
-    void MovementInform(uint32 type, uint32 pointId) override
+    void LookAfterPlayers()
     {
-        using namespace GilneasBattle;
-
-        if (type != POINT_MOTION_TYPE || !_marching || _holding)
-            return;
-
-        if (pointId == POINT_CHECKPOINT_BASE + _checkpoint)
-            _scheduler.Schedule(1ms, [this](TaskContext /*context*/) { ReachedCheckpoint(); });
-    }
-
-    void ReachedCheckpoint()
-    {
-        using namespace GilneasBattle;
-
-        if (_holding || _checkpoint >= CheckpointCount)
-            return;
-
-        _holding = true;
-        _holdMs = 0;
-        _finishing = false;
-        BattleCheckpoint const& cp = Checkpoints[_checkpoint];
-        me->SetHomePosition(me->GetPosition());
-        me->SetReactState(REACT_AGGRESSIVE);
-
-        if (cp.LiamSay >= 0)
-            Talk(uint8(cp.LiamSay));
-
-        switch (_checkpoint)
+        _scheduler.Schedule(1s, [this](TaskContext context)
         {
-            case CheckpointMilitary:
-                // Lorna and the Emberstone villagers roll in the cannons.
-                if (TempSummon* lorna = me->SummonCreature(NPC_LORNA_CROWLEY_BATTLE, LornaCannonPos, TEMPSUMMON_TIMED_DESPAWN, 120000))
-                {
-                    lorna->SetWalk(false);
-                    lorna->GetMotionMaster()->MoveFollow(me, 3.0f, float(M_PI) / 2.0f);
-                    ObjectGuid lornaGuid = lorna->GetGUID();
-                    _scheduler.Schedule(8s, [this, lornaGuid](TaskContext /*context*/)
-                    {
-                        if (Creature* lorna = ObjectAccessor::GetCreature(*me, lornaGuid))
-                            lorna->AI()->Talk(SAY_LORNA_CANNONS);
-                    });
-                    _scheduler.Schedule(14s, [this](TaskContext /*context*/) { Talk(SAY_LIAM_LORNA); });
-                }
-                // The static Emberstone Cannons down the stairs (148893-148895, phase 16384) belong to Lorna's earlier
-                // quest. The battle ones stand at the head of the bridge, manned by Emberstone villagers who fire
-                // at the abominations while no player sits in them.
-                _cannonGuids.clear();
-                for (Position const& pos : BridgeCannonPos)
-                    if (TempSummon* cannon = me->SummonCreature(NPC_EMBERSTONE_CANNON, pos, TEMPSUMMON_TIMED_DESPAWN, 150000))
-                    {
-                        _cannonGuids.push_back(cannon->GetGUID());
-                        // Template faction 35 is friendly to all, so its own shots (no player inside) hit no one.
-                        cannon->setFaction(me->getFaction());
-                        float x, y, z;
-                        cannon->GetNearPoint(cannon, x, y, z, 0.0f, 2.0f, float(M_PI) / 2.0f);
-                        me->SummonCreature(NPC_FREED_EMBERSTONE_VILLAGER, x, y, z, pos.GetOrientation(), TEMPSUMMON_TIMED_DESPAWN, 150000);
-                    }
-                _scheduler.Schedule(4s, [this](TaskContext context)
-                {
-                    bool any = false;
-                    for (ObjectGuid guid : _cannonGuids)
-                        if (Creature* cannon = ObjectAccessor::GetCreature(*me, guid))
-                        {
-                            any = true;
-                            if (cannon->GetVehicleKit() && !cannon->GetVehicleKit()->HasEmptySeat(0))
-                                continue;   // a player fires this one
-                            if (Creature* abom = cannon->FindNearestCreature(NPC_VILE_ABOMINATION, 70.0f))
-                                cannon->CastSpell(abom->GetPositionX(), abom->GetPositionY(), abom->GetPositionZ(), SPELL_EMBERSTONE_CANNON, true);
-                        }
-                    if (any)
-                        context.Repeat(4s, 6s);
-                });
+            if (!me->HasAura(GilneasBattle::SPELL_SOLDIER_OF_GILNEAS))
+                DoCast(me, GilneasBattle::SPELL_SOLDIER_OF_GILNEAS, true);
+            if (UpdatePlayers())
+                context.Repeat(5s);
+            else
+                EndBattle();
+        });
+    }
+
+    // A player who comes back after a disconnection, or once the battle has been abandoned, finds it where he left it.
+    void Resume(int32 action)
+    {
+        using namespace GilneasBattle;
+
+        _running = true;
+        me->setActive(true);
+        me->Dismount();
+        LookAfterPlayers();
+
+        switch (action)
+        {
+            case ACTION_RESUME_AT_THE_BRIDGE:
+                me->NearTeleportTo(-1559.54f, 1335.53f, 35.56f, 4.1f);
+                PlaceCannons();
+                At(1000, [this] { GoDownToTheBridge(); });
                 break;
-            case CheckpointJail:
-                if (Creature* gorerot = me->FindNearestCreature(NPC_GOREROT, 80.0f))
-                    gorerot->AI()->Talk(SAY_GOREROT_CRUSH);
-                // The static Darius stands at Greymane Court; his worgen fight Gorerot at the jail.
-                if (Creature* crowley = me->FindNearestCreature(NPC_DARIUS_CROWLEY_BATTLE, 80.0f))
-                    _crowleyGuid = crowley->GetGUID();
-                else
-                {
-                    float x, y, z;
-                    me->GetNearPoint(me, x, y, z, 0.0f, 6.0f, me->GetOrientation() - float(M_PI) / 2.0f);
-                    if (TempSummon* crowley = me->SummonCreature(NPC_DARIUS_CROWLEY_BATTLE, x, y, z, me->GetOrientation(), TEMPSUMMON_MANUAL_DESPAWN))
-                    {
-                        _crowleyGuid = crowley->GetGUID();
-                        if (Creature* gorerot = me->FindNearestCreature(NPC_GOREROT, 80.0f))
-                            crowley->AI()->AttackStart(gorerot);
-                    }
-                }
-                _scheduler.Schedule(4s, [this](TaskContext /*context*/)
-                {
-                    if (Creature* crowley = ObjectAccessor::GetCreature(*me, _crowleyGuid))
-                        crowley->AI()->Talk(SAY_CROWLEY_CATAPULTS);
-                });
+            case ACTION_RESUME_AT_THE_BARRICADE:
+                me->NearTeleportTo(-1677.19f, 1307.97f, 19.90f, 3.1f);
+                At(1000, [this] { WakeGorerot(); });
                 break;
-            case CheckpointCourt:
-                if (Creature* genn = me->FindNearestCreature(NPC_GENN_BATTLE, 100.0f))
-                {
-                    genn->AI()->Talk(SAY_GENN_BLOCK_RETREAT);
-                    ObjectGuid gennGuid = genn->GetGUID();
-                    _scheduler.Schedule(4s, [this, gennGuid](TaskContext /*context*/)
-                    {
-                        Creature* genn = ObjectAccessor::GetCreature(*me, gennGuid);
-                        if (!genn)
-                            return;
-                        genn->AI()->Talk(SAY_GENN_SYLVANAS);
-                        genn->CastSpell(genn, SPELL_GREYMANE_TRANSFORM_FX, true);
-                        if (Creature* sylvanas = me->FindNearestCreature(NPC_SYLVANAS_BATTLE, 120.0f))
-                            genn->AI()->AttackStart(sylvanas);
-                    });
-                }
-                break;
-            case CheckpointSylvanas:
-                if (Creature* sylvanas = me->FindNearestCreature(NPC_SYLVANAS_BATTLE, 120.0f))
-                {
-                    sylvanas->AI()->SetGUID(me->GetGUID(), GUID_BATTLE_LIAM);
-                    AttackStart(sylvanas);
-                    for (ObjectGuid guid : _summons)
-                        if (Creature* militia = ObjectAccessor::GetCreature(*me, guid))
-                            if (militia->IsAlive() && militia->GetEntry() == NPC_GILNEAN_MILITIA_BATTLE)
-                                militia->AI()->AttackStart(sylvanas);
-                }
+            case ACTION_RESUME_AT_THE_COURT:
+                me->NearTeleportTo(-1719.91f, 1398.67f, 21.67f, 0.85f);
+                AdvanceToCourt();
                 break;
             default:
                 break;
         }
     }
 
-    bool HoldOver() const
+    void Charge()
     {
         using namespace GilneasBattle;
 
-        BattleCheckpoint const& cp = Checkpoints[_checkpoint];
-        if (_holdMs >= cp.MaxHoldMs)
-            return true;
-        if (_holdMs < 5000)
-            return false;
-        if (!cp.HoldEntry)
-            return true;
-        return me->FindNearestCreature(cp.HoldEntry, cp.HoldRadius, true) == nullptr;
-    }
+        // the first ranks ride with Liam, the last ones hold the gate, each pair in between has its own objective
+        size_t const squads = std::size(SquadObjectives);
+        for (size_t i = 0; i < _army.size(); ++i)
+        {
+            Creature* soldier = ObjectAccessor::GetCreature(*me, _army[i]);
+            if (!soldier)
+                continue;
 
-    void AdvanceCheckpoint()
-    {
-        using namespace GilneasBattle;
-
-        if (_checkpoint == CheckpointJail)
-            if (Creature* crowley = ObjectAccessor::GetCreature(*me, _crowleyGuid))
+            soldier->HandleEmoteCommand(EMOTE_ONESHOT_BATTLE_ROAR);
+            if (i < ARMY_WITH_LIAM)
+                soldier->AI()->SetGUID(me->GetGUID(), GUID_BATTLE_LEADER);
+            else if (i + ARMY_AT_THE_GATE < _army.size())
             {
-                crowley->AI()->Talk(SAY_CROWLEY_JOIN_FATHER);
-                if (crowley->isSummon())
-                    crowley->DespawnOrUnsummon(15000);
+                size_t const squad = (i - ARMY_WITH_LIAM) / SQUAD_SIZE;
+                Position objective = SquadObjectives[squad % squads];
+                objective.Relocate(objective.GetPositionX() + frand(-1.5f, 1.5f), objective.GetPositionY() + frand(-1.5f, 1.5f), objective.GetPositionZ());
+                if (npc_gilnean_militia_battle* militia = dynamic_cast<npc_gilnean_militia_battle*>(soldier->AI()))
+                    militia->Assault(objective, 500 + uint32(squad) * 150);
             }
+        }
+        March(PathGates);
 
-        if (_checkpoint == CheckpointSylvanas)
+        PlaceCannons();
+        At(18400, [this] { Talk(SAY_LIAM_PUSH_BACK); });
+        WhenPlayersAreHere(62000, GilneasBattle::PathSquare[5], [this] { CrossTheSquare(); });
+    }
+
+    void CrossTheSquare()
+    {
+        March(GilneasBattle::PathSquare);
+        WhenPlayersAreHere(35700, GilneasBattle::PathStairs[2], [this] { GoDownToTheBridge(); });
+    }
+
+    void GoDownToTheBridge()
+    {
+        using namespace GilneasBattle;
+
+        March(PathStairs);
+        At(1700, [this] { Talk(SAY_LIAM_PUSH_BACK); });
+        At(1000, [this] { OpenFire(); });
+        At(9800, [this] { Talk(SAY_LIAM_ABOMINATIONS); });
+        At(19600, [this] { ActorTalk(NPC_LORNA_CROWLEY_BATTLE, SAY_LORNA_CANNONS); });
+        WhenPlayersAreHere(30900, PathBridge[4], [this] { TakeTheBridge(); }, false);
+    }
+
+    void TakeTheBridge()
+    {
+        using namespace GilneasBattle;
+
+        Talk(SAY_LIAM_LORNA);
+        LureAbominations();
+        March(PathBridge);
+        At(17800, [this] { Talk(SAY_LIAM_CROWLEY_AHEAD); });
+        At(72700, [this] { Talk(SAY_LIAM_ATTACK); });
+        WhenPlayersAreHere(89300, PathBarricade[6], [this] { WakeGorerot(); });
+    }
+
+    void WakeGorerot()
+    {
+        using namespace GilneasBattle;
+
+        ActorTalk(NPC_GOREROT, SAY_GOREROT_CRUSH);
+        At(2700, [this]
         {
-            // Time cap at Sylvanas: she breaks off the fight herself.
-            StartFinale();
-            return;
+            if (Creature* gorerot = Actor(NPC_GOREROT))
+                gorerot->AI()->DoAction(ACTION_GOREROT_LEAP);
+        });
+        // only for those who can see whom he is talking about
+        _scheduler.Schedule(10s, [this](TaskContext context)
+        {
+            Creature* gorerot = Actor(NPC_GOREROT);
+            if (!gorerot || !gorerot->IsAlive())
+                return;
+            if (HasPlayerNear(gorerot, 70.0f))
+            {
+                ActorTalk(NPC_DARIUS_CROWLEY_BATTLE, SAY_CROWLEY_CATAPULTS);
+                context.Repeat(27s);
+            }
+            else
+                context.Repeat(3s);
+        });
+        WhenPlayersAreHere(20000, PathBarricade[6], [this] { JoinTheBarricade(); });
+    }
+
+    void JoinTheBarricade()
+    {
+        March(GilneasBattle::PathBarricade);
+        // the army moves on once Gorerot is down, or after four minutes of fight
+        _scheduler.Schedule(5s, [this](TaskContext context)
+        {
+            Creature* gorerot = Actor(GilneasBattle::NPC_GOREROT);
+            if (gorerot && gorerot->IsAlive())
+            {
+                if (HasPlayerNear(gorerot, 100.0f))
+                    _gorerotMs += 1000;
+                if (_gorerotMs < 240000)
+                {
+                    context.Repeat(1s);
+                    return;
+                }
+                ActorTalk(GilneasBattle::NPC_DARIUS_CROWLEY_BATTLE, GilneasBattle::SAY_CROWLEY_JOIN_FATHER);
+            }
+            else if (_marching)
+            {
+                context.Repeat(1s);
+                return;
+            }
+            AdvanceToCourt();
+        });
+    }
+
+    bool HasPlayerNear(Creature* center, float range) const
+    {
+        std::list<Player*> players;
+        center->GetPlayerListInGrid(players, range);
+        for (Player* player : players)
+            if (player->IsAlive() && player->GetQuestStatus(GilneasBattle::QUEST_THE_BATTLE_FOR_GILNEAS_CITY) == QUEST_STATUS_INCOMPLETE)
+                return true;
+        return false;
+    }
+
+    // The army does not go on without the players: it waits for those left behind, and leaves whatever fight it is in to join
+    // those who go ahead, or come close to the next place.
+    void WhenPlayersAreHere(uint32 ms, G3D::Vector3 const& next, std::function<void()> action, bool canHurry = true)
+    {
+        uint32 const start = getMSTime();
+        _scheduler.Schedule(std::chrono::milliseconds(std::min<uint32>(ms, 5000)), [this, ms, next, action, canHurry, start](TaskContext context)
+        {
+            bool const inTime = GetMSTimeDiffToNow(start) >= ms;
+            if ((inTime && HasPlayerNear(me, 70.0f)) || ((inTime || canHurry) && !_marching && IsPlayerAhead(next)))
+                action();
+            else
+                context.Repeat(1s);
+        });
+    }
+
+    bool IsPlayerAhead(G3D::Vector3 const& next) const
+    {
+        std::list<Player*> players;
+        me->GetPlayerListInGrid(players, 500.0f);
+        float const mine = me->GetExactDist2d(next.x, next.y);
+        for (Player* player : players)
+            if (player->IsAlive() && player->GetQuestStatus(GilneasBattle::QUEST_THE_BATTLE_FOR_GILNEAS_CITY) == QUEST_STATUS_INCOMPLETE
+                && player->GetExactDist2d(next.x, next.y) < std::max(mine - 25.0f, 40.0f))
+                return true;
+        return false;
+    }
+
+    void PlaceCannons()
+    {
+        using namespace GilneasBattle;
+
+        for (Position const& pos : BridgeCannonPos)
+            if (TempSummon* cannon = me->SummonCreature(NPC_EMBERSTONE_CANNON, pos, TEMPSUMMON_MANUAL_DESPAWN))
+            {
+                _cannons.push_back(cannon->GetGUID());
+                // template faction 35 is friendly to all: its own shots, with no player inside, would hit no one
+                cannon->setFaction(me->getFaction());
+                float x, y, z;
+                cannon->GetNearPoint(cannon, x, y, z, 0.0f, 2.0f, pos.GetOrientation() + float(M_PI) * 0.75f);
+                if (TempSummon* villager = me->SummonCreature(NPC_FREED_EMBERSTONE_VILLAGER, x, y, z, pos.GetOrientation(), TEMPSUMMON_MANUAL_DESPAWN))
+                    _cannons.push_back(villager->GetGUID());
+            }
+    }
+
+    void OpenFire()
+    {
+        using namespace GilneasBattle;
+
+        if (Creature* lorna = Actor(NPC_LORNA_CROWLEY_BATTLE))
+            MoveAlong(lorna, PathLorna);
+
+        _scheduler.Schedule(4s, [this](TaskContext context)
+        {
+            for (ObjectGuid const& guid : _cannons)
+            {
+                Creature* cannon = ObjectAccessor::GetCreature(*me, guid);
+                if (!cannon || cannon->GetEntry() != NPC_EMBERSTONE_CANNON || (cannon->GetVehicleKit() && !cannon->GetVehicleKit()->HasEmptySeat(0)))
+                    continue;   // a player fires this one
+                if (Creature* abomination = cannon->FindNearestCreature(NPC_VILE_ABOMINATION, 70.0f))
+                    cannon->CastSpell(abomination->GetPositionX(), abomination->GetPositionY(), abomination->GetPositionZ(), SPELL_EMBERSTONE_CANNON, true);
+            }
+            context.Repeat(4s, 6s);
+        });
+    }
+
+    void LureAbominations()
+    {
+        using namespace GilneasBattle;
+
+        std::list<Creature*> abominations;
+        me->GetCreatureListWithEntryInGrid(abominations, NPC_VILE_ABOMINATION, 250.0f);
+        for (Creature* abomination : abominations)
+            for (Position const& pos : AbominationWavePos)
+                if (abomination->IsAlive() && abomination->IsWithinDist2d(pos.GetPositionX(), pos.GetPositionY(), 8.0f))
+                {
+                    abomination->SetHomePosition(AbominationWaveDest);
+                    if (!abomination->isInCombat())
+                        abomination->GetMotionMaster()->MovePoint(0, AbominationWaveDest);
+                    break;
+                }
+    }
+
+    void AdvanceToCourt()
+    {
+        using namespace GilneasBattle;
+
+        At(5000, [this] { March(PathCourt); });
+        At(19800, [this] { Talk(SAY_LIAM_COMBAT); });
+        At(35100, [this] { Talk(SAY_LIAM_COMBAT); });
+        At(55200, [this] { Talk(SAY_LIAM_ATTACK); });
+        _scheduler.Schedule(6s, [this](TaskContext context)
+        {
+            if (!WatchTheCourt())
+                context.Repeat(1s);
+        });
+    }
+
+    // Three banshees shield Sylvanas: nobody can touch her before they are gone. King Genn then comes to finish her. True once done.
+    bool WatchTheCourt()
+    {
+        using namespace GilneasBattle;
+
+        Creature* sylvanas = Actor(NPC_SYLVANAS_BATTLE);
+        if (!sylvanas)
+            return false;
+
+        std::list<Creature*> banshees;
+        sylvanas->GetCreatureListWithEntryInGrid(banshees, NPC_SOULTETHERED_BANSHEE, 60.0f);
+
+        if (!_stormed)
+        {
+            if (!HasPlayerNear(sylvanas, 110.0f))
+                return false;
+            _stormed = true;
+            StormTheCourt();
+            return false;
         }
 
-        ++_checkpoint;
-        MoveToCheckpoint();
-    }
-
-    void EnterEvadeMode() override
-    {
-        if (!_started || _ended)
+        size_t standing = 0;
+        for (Creature* banshee : banshees)
         {
-            ScriptedAI::EnterEvadeMode();
-            return;
+            if (!banshee->IsAlive())
+                _fallenBanshees.insert(banshee->GetGUID());
+            else if (!_fallenBanshees.count(banshee->GetGUID()))
+                ++standing;
         }
+        if (standing || !HasPlayerNear(sylvanas, 110.0f))
+            return false;
 
-        // Back to the march instead of the summon point.
-        me->CombatStop(true);
-        if (_finale)
+        sylvanas->RemoveAurasDueToSpell(SPELL_BANSHEES_SHIELD);
+        sylvanas->AI()->SetGUID(me->GetGUID(), GUID_BATTLE_LIAM);   // the players can go at her at once
+        SpringTheTrap();
+        return true;
+    }
+
+    // The men of King Genn come through the gate and take on the Forsaken of the court.
+    void StormTheCourt()
+    {
+        using namespace GilneasBattle;
+
+        Creature* genn = Actor(NPC_GENN_BATTLE);
+        if (!genn)
             return;
-        if (_marching && !_holding)
-            MoveToCheckpoint(false);  // resume the same leg; its stall timer keeps running
-        else
-            me->GetMotionMaster()->MoveIdle();
+
+        std::list<Creature*> soldiers;
+        genn->GetCreatureListWithEntryInGrid(soldiers, NPC_GILNEAN_MILITIA_BATTLE, 50.0f);
+        soldiers.remove_if([](Creature* soldier) { return !soldier->IsAlive() || soldier->isSummon() || soldier->AI()->GetData(DATA_FOLLOWS); });
+        soldiers.sort([genn](Creature* a, Creature* b) { return genn->GetExactDist2dSq(a) < genn->GetExactDist2dSq(b); });
+
+        size_t index = 0;
+        for (Creature* soldier : soldiers)
+        {
+            _army.push_back(soldier->GetGUID());
+            soldier->HandleEmoteCommand(EMOTE_ONESHOT_BATTLE_ROAR);
+            if (npc_gilnean_militia_battle* militia = dynamic_cast<npc_gilnean_militia_battle*>(soldier->AI()))
+                militia->StormTheCourt(CourtObjectives[index % std::size(CourtObjectives)], 500 + uint32(index) * 200, &CourtRanks[index % std::size(CourtRanks)]);
+            ++index;
+        }
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/) override
+    void SpringTheTrap()
     {
-        // The leader cannot fall before the end of the battle.
-        if (_leader && !_allowDeath && me->HealthBelowPctDamaged(30, damage))
-            damage = 0;
+        using namespace GilneasBattle;
+
+        At(1, [this]
+        {
+            if (Creature* genn = Actor(NPC_GENN_BATTLE))
+            {
+                genn->AI()->Talk(SAY_GENN_BLOCK_RETREAT);
+                genn->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
+                MoveAlong(genn, PathGenn);
+            }
+        });
+        At(8000, [this]
+        {
+            if (Creature* genn = Actor(NPC_GENN_BATTLE))
+            {
+                genn->CastSpell(genn, SPELL_GREYMANE_TRANSFORM_FX, true);
+                genn->GetMotionMaster()->MoveJump(GennFightPos, 20.0f, 12.0f);
+                genn->AI()->Talk(SAY_GENN_SYLVANAS);
+            }
+        });
+        At(10400, [this] { StartCourtFight(); });
+        At(60000, [this]
+        {
+            if (!_finale)
+                StartFinale();
+        });
     }
 
-    void SpellHit(Unit* /*caster*/, SpellInfo const* spell) override
+    void StartCourtFight()
     {
-        if (spell->Id == GilneasBattle::SPELL_SHOOT_LIAM && _finale)
-            me->SetStandState(UNIT_STAND_STATE_KNEEL);
+        using namespace GilneasBattle;
+
+        Creature* genn = Actor(NPC_GENN_BATTLE);
+        Creature* sylvanas = Actor(NPC_SYLVANAS_BATTLE);
+        if (!genn || !sylvanas)
+            return;
+
+        genn->SetHomePosition(GennFightPos);
+        genn->SetReactState(REACT_AGGRESSIVE);
+        genn->AI()->AttackStart(sylvanas);
+        if (!sylvanas->getVictim())
+            sylvanas->AI()->AttackStart(genn);
+        sylvanas->AddThreat(genn, 100000.0f);   // the king holds her, whatever the players have already done to her
     }
 
     void StartFinale()
     {
         using namespace GilneasBattle;
 
-        if (_finale)
-            return;
-
         _finale = true;
-        _marching = false;
-        // Diagnostic for "Genn yelled LIAM NO before the finale": where and when the finale really starts.
-        me->CombatStop(true);
-        me->SetReactState(REACT_PASSIVE);
 
-        Creature* sylvanas = me->FindNearestCreature(NPC_SYLVANAS_BATTLE, 150.0f);
-        Creature* genn = me->FindNearestCreature(NPC_GENN_BATTLE, 150.0f);
-        _sylvanasGuid = sylvanas ? sylvanas->GetGUID() : ObjectGuid::Empty;
-        _gennGuid = genn ? genn->GetGUID() : ObjectGuid::Empty;
-
-        for (ObjectGuid guid : _summons)
-            if (Creature* militia = ObjectAccessor::GetCreature(*me, guid))
-            {
-                militia->CombatStop(true);
-                militia->SetReactState(REACT_PASSIVE);
-            }
-
-        if (sylvanas)
+        Creature* sylvanas = Actor(NPC_SYLVANAS_BATTLE);
+        if (!sylvanas)
         {
-            sylvanas->AI()->DoAction(ACTION_START_FINALE);  // "Enough!", Banshee Queen's Wail, untargetable
-            if (genn)
-                genn->CombatStop(true);
+            EndBattle();
+            return;
         }
 
-        _scheduler.Schedule(3s, [this](TaskContext /*context*/)
+        sylvanas->AI()->DoAction(ACTION_START_FINALE);  // "Enough!", Banshee Queen's Wail
+        if (sylvanas->GetExactDist2d(sylvanas->GetHomePosition().GetPositionX(), sylvanas->GetHomePosition().GetPositionY()) > 2.0f)
+            sylvanas->NearTeleportTo(sylvanas->GetHomePosition());
+        ClearCourt(sylvanas);
+        if (Creature* genn = Actor(NPC_GENN_BATTLE))
         {
-            if (Creature* sylvanas = ObjectAccessor::GetCreature(*me, _sylvanasGuid))
-                sylvanas->AI()->Talk(SAY_SYLVANAS_STUBBORN);
-        });
-        _scheduler.Schedule(5s, [this](TaskContext /*context*/)
+            genn->CombatStop(true);
+            genn->SetReactState(REACT_PASSIVE);
+            genn->GetMotionMaster()->MoveJump(GennKnockbackPos, 12.0f, 7.0f);
+        }
+
+        // the prince of the march gives way to the one of the scene, who comes out of the crowd on the other side
+        me->CombatStop(true);
+        me->SetReactState(REACT_PASSIVE);
+        me->SetVisible(false);
+
+        At(2200, [this]
         {
-            // Liam throws himself in front of his father.
-            Talk(SAY_LIAM_FATHER);
-            Creature* genn = ObjectAccessor::GetCreature(*me, _gennGuid);
-            Creature* sylvanas = ObjectAccessor::GetCreature(*me, _sylvanasGuid);
-            if (genn && sylvanas)
+            if (Creature* liam = Actor(NPC_PRINCE_LIAM_DYING))
             {
-                float x = (genn->GetPositionX() + sylvanas->GetPositionX()) / 2.0f;
-                float y = (genn->GetPositionY() + sylvanas->GetPositionY()) / 2.0f;
-                me->GetMotionMaster()->MovePoint(POINT_FINALE_SHIELD, x, y, genn->GetPositionZ());
+                liam->SetVisible(true);
+                liam->SetWalk(false);
+                liam->GetMotionMaster()->MovePoint(0, DyingLiamRunPos);
             }
         });
-        _scheduler.Schedule(8s, [this](TaskContext /*context*/)
+        At(3200, [this]
         {
-            if (Creature* sylvanas = ObjectAccessor::GetCreature(*me, _sylvanasGuid))
-            {
-                sylvanas->SetFacingToObject(me);
-                sylvanas->CastSpell(me, SPELL_SHOOT_LIAM, true);
-            }
-            me->SetStandState(UNIT_STAND_STATE_KNEEL);
+            Creature* sylvanas = Actor(NPC_SYLVANAS_BATTLE);
+            Creature* genn = Actor(NPC_GENN_BATTLE);
+            if (!sylvanas || !genn)
+                return;
+            sylvanas->SetFacingToObject(genn);
+            sylvanas->AI()->Talk(SAY_SYLVANAS_STUBBORN);
+            sylvanas->SetUInt32Value(UNIT_FIELD_EMOTE_STATE, EMOTE_STATE_READY_BOW);
         });
-        _scheduler.Schedule(10s, [this](TaskContext /*context*/)
+        At(6800, [this]
         {
-            if (Creature* sylvanas = ObjectAccessor::GetCreature(*me, _sylvanasGuid))
+            if (Creature* liam = Actor(NPC_PRINCE_LIAM_DYING))
             {
-                sylvanas->AI()->Talk(SAY_SYLVANAS_WASTE);
-                sylvanas->GetMotionMaster()->MovePoint(0, SylvanasFleePos);
-                sylvanas->DespawnOrUnsummon(6000);  // static spawn: back on the DB respawn timer
+                liam->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
+                liam->AI()->Talk(SAY_DYING_LIAM_FATHER);
+                MoveAlong(liam, PathDyingLiam);
             }
-            if (Creature* genn = ObjectAccessor::GetCreature(*me, _gennGuid))
-                genn->AI()->Talk(SAY_GENN_LIAM_NO);
         });
-        _scheduler.Schedule(13s, [this](TaskContext /*context*/)
+        At(12800, [this]
         {
-            if (Creature* genn = ObjectAccessor::GetCreature(*me, _gennGuid))
+            if (Creature* sylvanas = Actor(NPC_SYLVANAS_BATTLE))
+            {
+                sylvanas->SetUInt32Value(UNIT_FIELD_EMOTE_STATE, EMOTE_ONESHOT_NONE);
+                if (Creature* liam = Actor(NPC_PRINCE_LIAM_DYING))
+                    sylvanas->SetFacingToObject(liam);
+                if (Creature* liam = Actor(NPC_PRINCE_LIAM_DYING))
+                    sylvanas->CastSpell(liam, SPELL_SHOOT_ARROW, true);
+
+                std::list<Player*> players;
+                sylvanas->GetPlayerListInGrid(players, 100.0f);
+                for (Player* player : players)
+                    if (player->GetQuestStatus(QUEST_THE_BATTLE_FOR_GILNEAS_CITY) == QUEST_STATUS_INCOMPLETE)
+                        player->KilledMonsterCredit(NPC_BATTLE_CREDIT);
+            }
+        });
+        At(13200, [this]
+        {
+            ActorTalk(NPC_GENN_BATTLE, SAY_GENN_LIAM_NO);
+            if (Creature* liam = Actor(NPC_PRINCE_LIAM_DYING))
+                liam->SetStandState(UNIT_STAND_STATE_DEAD);
+            if (Creature* genn = Actor(NPC_GENN_BATTLE))
             {
                 genn->RemoveAurasDueToSpell(SPELL_GREYMANE_TRANSFORM_FX);
-                genn->GetMotionMaster()->MovePoint(0, me->GetPositionX(), me->GetPositionY(), me->GetPositionZ());
+                genn->SetWalk(true);
+                genn->GetMotionMaster()->MovePoint(0, GennGriefPos);
             }
         });
-        _scheduler.Schedule(17s, [this](TaskContext /*context*/)
+        At(14500, [this] { ActorTalk(NPC_SYLVANAS_BATTLE, SAY_SYLVANAS_WASTE); });
+        At(17500, [this]
         {
-            if (Creature* genn = ObjectAccessor::GetCreature(*me, _gennGuid))
+            if (Creature* sylvanas = Actor(NPC_SYLVANAS_BATTLE))
             {
-                genn->SetFacingToObject(me);
+                MoveAlong(sylvanas, PathSylvanasFlees);
+                sylvanas->DespawnOrUnsummon(9000);
+            }
+            if (Creature* genn = Actor(NPC_GENN_BATTLE))
                 genn->CastSpell(genn, SPELL_KNEEL, true);
-            }
-            Talk(SAY_LIAM_WE_DID_IT);
         });
-        _scheduler.Schedule(22s, [this](TaskContext /*context*/) { Talk(SAY_LIAM_TOOK_BACK); });
-        _scheduler.Schedule(27s, [this](TaskContext /*context*/)
-        {
-            EndBattle(true);
-            _allowDeath = true;
-            me->Kill(me);
-        });
-        _scheduler.Schedule(60s, [this](TaskContext /*context*/)
-        {
-            if (Creature* genn = ObjectAccessor::GetCreature(*me, _gennGuid))
-            {
-                genn->RemoveAurasDueToSpell(SPELL_KNEEL);
-                genn->AI()->EnterEvadeMode();
-            }
-        });
+        At(19800, [this] { ActorTalk(NPC_PRINCE_LIAM_DYING, SAY_DYING_LIAM_WE_DID_IT); });
+        At(24000, [this] { ActorTalk(NPC_PRINCE_LIAM_DYING, SAY_DYING_LIAM_TOOK_BACK); });
+        At(45000, [this] { EndBattle(); });
     }
 
-    void EndBattle(bool victory)
+    void ClearCourt(Creature* sylvanas)
     {
         using namespace GilneasBattle;
 
-        if (_ended)
+        for (uint32 entry : { uint32(NPC_FORSAKEN_CROSSBOWMAN), uint32(NPC_FORSAKEN_INFANTRY), uint32(NPC_SOULTETHERED_BANSHEE) })
+        {
+            std::list<Creature*> forsaken;
+            sylvanas->GetCreatureListWithEntryInGrid(forsaken, entry, 50.0f);
+            for (Creature* creature : forsaken)
+                creature->DespawnOrUnsummon();
+        }
+    }
+
+    // False once nobody is left for five minutes.
+    bool UpdatePlayers()
+    {
+        using namespace GilneasBattle;
+
+        std::list<Player*> players;
+        me->GetPlayerListInGrid(players, 500.0f);
+        bool anyone = false;
+        for (Player* player : players)
+        {
+            QuestStatus const status = player->GetQuestStatus(QUEST_THE_BATTLE_FOR_GILNEAS_CITY);
+            anyone |= status == QUEST_STATUS_INCOMPLETE || status == QUEST_STATUS_COMPLETE;
+            CallGuardians(player);
+        }
+
+        _emptyMs = anyone ? 0 : _emptyMs + 5000;
+        return _emptyMs < 300000;
+    }
+
+    // Everybody goes back to his place: the spawns return on their own respawn timer, ready for the next assault.
+    void EndBattle()
+    {
+        using namespace GilneasBattle;
+
+        _scheduler.CancelAll();
+        _running = false;
+
+        for (ObjectGuid const& guid : _cannons)
+            if (Creature* cannon = ObjectAccessor::GetCreature(*me, guid))
+                cannon->DespawnOrUnsummon();
+        _cannons.clear();
+        for (ObjectGuid const& guid : _army)
+            if (Creature* soldier = ObjectAccessor::GetCreature(*me, guid))
+                soldier->DespawnOrUnsummon();
+        for (auto const& actor : _actors)
+            if (Creature* creature = ObjectAccessor::GetCreature(*me, actor.second))
+                creature->DespawnOrUnsummon();
+
+        // the fallen Forsaken come back for the next assault
+        for (uint32 entry : { uint32(NPC_FORSAKEN_INFANTRY), uint32(NPC_FORSAKEN_CROSSBOWMAN), uint32(NPC_VILE_ABOMINATION), uint32(NPC_SOULTETHERED_BANSHEE) })
+        {
+            std::list<Creature*> fallen;
+            me->GetCreatureListWithEntryInGrid(fallen, entry, 700.0f);
+            for (Creature* creature : fallen)
+                if (!creature->IsAlive())
+                    creature->SetRespawnTime(60);
+        }
+
+        me->setActive(false);
+        me->DespawnOrUnsummon(1000);
+    }
+
+    TaskScheduler _scheduler;
+    GuidVector _army;
+    GuidVector _cannons;
+    std::map<uint32, ObjectGuid> _actors;
+    uint32 _scanMs = 0;
+    uint32 _emptyMs = 0;
+    uint32 _gorerotMs = 0;
+    std::set<ObjectGuid> _fallenBanshees;
+    bool _stormed = false;
+    bool _running = false;
+    bool _marching = false;
+    bool _finale = false;
+};
+
+// 72009 - Emberstone Cannon Effect: a player at the controls blows the abominations away, the villagers only wear them down.
+class spell_gilneas_emberstone_cannon : public SpellScript
+{
+    PrepareSpellScript(spell_gilneas_emberstone_cannon);
+
+    void HandleHit(SpellEffIndex /*effIndex*/)
+    {
+        Creature* target = GetHitCreature();
+        Unit* caster = GetCaster();
+        if (!target || !caster)
             return;
-        _ended = true;
-        _marching = false;
 
-        if (victory)
-        {
-            std::list<Player*> players;
-            me->GetPlayerListInGrid(players, 150.0f);
-            for (Player* player : players)
-                if (player->GetQuestStatus(QUEST_THE_BATTLE_FOR_GILNEAS_CITY) == QUEST_STATUS_INCOMPLETE)
-                    player->KilledMonsterCredit(NPC_BATTLE_CREDIT);
-        }
-
-        if (victory)
-        {
-            for (ObjectGuid guid : _summons)
-                if (Creature* summon = ObjectAccessor::GetCreature(*me, guid))
-                    summon->DespawnOrUnsummon(5000);
-            _summons.clear();
-        }
-        else
-            _summons.DespawnAll();
-        me->DespawnOrUnsummon(victory ? 60000 : 0);
+        bool const manned = caster->IsPlayer() || (caster->GetVehicleKit() && caster->GetVehicleKit()->GetPassenger(0));
+        SetHitDamage(std::max<int32>(GetHitDamage(), target->CountPctFromMaxHealth(manned ? 95 : 35)));
     }
 
-    void JustSummoned(Creature* summon) override
+    void Register() override
     {
-        _summons.Summon(summon);
+        OnEffectHitTarget += SpellEffectFn(spell_gilneas_emberstone_cannon::HandleHit, EFFECT_1, SPELL_EFFECT_SCHOOL_DAMAGE);
+    }
+};
+
+// Soultethered Banshee 38473: the three of them channel their shield on Lady Sylvanas and do nothing else until they are killed.
+struct npc_gilneas_soultethered_banshee : public ScriptedAI
+{
+    npc_gilneas_soultethered_banshee(Creature* creature) : ScriptedAI(creature)
+    {
+        me->SetReactState(REACT_PASSIVE);
     }
 
-    void SummonedCreatureDespawn(Creature* summon) override
+    void AttackStart(Unit* /*who*/) override { }
+    void EnterEvadeMode() override { }
+
+    void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType /*dmgType*/) override
     {
-        _summons.Despawn(summon);
+        if (GilneasBattle::IsSparringPartner(attacker) && me->HealthBelowPctDamaged(80, damage))
+            damage = 0;
     }
 
     void JustDied(Unit* /*killer*/) override
     {
-        if (_leader && !_ended)
-            EndBattle(false);
+        GilneasBattle::StayDown(me);
     }
 
     void UpdateAI(uint32 diff) override
     {
-        using namespace GilneasBattle;
-
-        _scheduler.Update(diff);
-
-        if (_started && !_ended)
+        if (_channelMs > diff)
         {
-            if (_marching || _finale)
-                _battleMs += diff;
-            if (_battleMs >= BattleTimeoutMs)
-            {
-                EndBattle(false);
-                return;
-            }
-
-            if (_marching && !_finale)
-            {
-                if (_holding)
-                {
-                    _holdMs += diff;
-                    _shoutMs += diff;
-                    if (_shoutMs >= 15000 && me->isInCombat())
-                    {
-                        _shoutMs = urand(0, 6000);
-                        Talk(SAY_LIAM_COMBAT);
-                    }
-                    if (HoldOver())
-                    {
-                        // Finish the current target before marching on (up to 30 s), not drop it mid-fight.
-                        // Only the target he had when the hold ended, or respawns would keep him here.
-                        if (!_finishing)
-                        {
-                            _finishing = true;
-                            _finishMs = 0;
-                            _finishGuid = me->getVictim() ? me->getVictim()->GetGUID() : ObjectGuid::Empty;
-                        }
-                        _finishMs += diff;
-                        Unit* target = _finishGuid.IsEmpty() ? nullptr : ObjectAccessor::GetUnit(*me, _finishGuid);
-                        if (!target || !target->IsAlive() || _finishMs >= 30000)
-                        {
-                            _finishing = false;
-                            AdvanceCheckpoint();
-                        }
-                    }
-                }
-                else
-                {
-                    _legMs += diff;
-                    if (_legMs >= LegTimeoutMs)
-                    {
-                        // Stall guard: path blocked or kept in combat for too long.
-                        me->CombatStop(true);
-                        Position const& pos = Checkpoints[_checkpoint].Pos;
-                        me->NearTeleportTo(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ(), me->GetOrientation());
-                        _scheduler.Schedule(1s, [this](TaskContext /*context*/) { ReachedCheckpoint(); });
-                        _legMs = 0;
-                    }
-                    else if (me->isInCombat() && me->IsWithinDist2d(&Checkpoints[_checkpoint].Pos, 30.0f))
-                    {
-                        // Fighting right at the checkpoint (e.g. Gorerot stands on the jail point and hits him on
-                        // the way in): count it as reached, or the arrival lines and the hold never start.
-                        _scheduler.Schedule(1ms, [this](TaskContext /*context*/) { ReachedCheckpoint(); });
-                        _legMs = 0;
-                    }
-                    else if (me->GetReactState() == REACT_PASSIVE && _legMs < LegTimeoutMs - 30000)
-                    {
-                        // Hit on the march: stop and fight back instead of running on with Forsaken at his back.
-                        // When the fight ends EnterEvadeMode resumes the leg (passive again); the leg cap still
-                        // bounds it, and in its last 30 s he just pushes through.
-                        for (Unit* attacker : *me->getAttackers())
-                            if (attacker->IsAlive() && me->IsWithinDistInMap(attacker, 8.0f))
-                            {
-                                me->SetReactState(REACT_AGGRESSIVE);
-                                AttackStart(attacker);
-                                break;
-                            }
-                    }
-                }
-            }
+            _channelMs -= diff;
+            return;
         }
 
-        if (!UpdateVictim())
+        _channelMs = 2000;
+        if (me->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
             return;
-
-        DoMeleeAttackIfReady();
+        if (Creature* sylvanas = me->FindNearestCreature(GilneasBattle::NPC_SYLVANAS_BATTLE, 60.0f))
+            if (sylvanas->HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC))
+                DoCast(sylvanas, GilneasBattle::SPELL_BANSHEES_SHIELD);
     }
 
 private:
-    TaskScheduler _scheduler;
-    SummonList _summons;
-    ObjectGuid _sylvanasGuid;
-    ObjectGuid _gennGuid;
-    ObjectGuid _crowleyGuid;
-    GuidVector _cannonGuids;
-    uint32 _battleMs = 0;
-    uint32 _shoutMs = 0;
-    uint32 _legMs = 0;
-    uint32 _holdMs = 0;
-    bool _finishing = false;
-    uint32 _finishMs = 0;
-    ObjectGuid _finishGuid;
-    uint8 _checkpoint = 0;
-    bool _leader = false;
-    bool _started = false;
-    bool _marching = false;
-    bool _holding = false;
-    bool _finale = false;
-    bool _ended = false;
-    bool _allowDeath = false;
+    uint32 _channelMs = 1000;
+};
+
+// Prince Liam Greymane 38474, out of sight until he throws himself before the arrow.
+struct npc_prince_liam_greymane_dying : public ScriptedAI
+{
+    npc_prince_liam_greymane_dying(Creature* creature) : ScriptedAI(creature) { Hide(); }
+
+    void JustRespawned() override { Hide(); }
+    void AttackStart(Unit* /*who*/) override { }
+
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/) override
+    {
+        damage = 0;     // the arrow is a scene, he still has his last words to say
+    }
+
+    void UpdateAI(uint32 /*diff*/) override { }
+
+private:
+    void Hide()
+    {
+        me->SetVisible(false);
+        me->SetReactState(REACT_PASSIVE);
+        me->SetStandState(UNIT_STAND_STATE_STAND);
+        me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
+    }
 };
 
 // Horrid Abomination 36231 (14348 You Can't Take 'Em Alone): the keg sticks on its head, it stops, and after a
@@ -6482,14 +7575,56 @@ private:
     bool _exploding = false;
 };
 
-// Gorerot 38331 (jail, Military District): smashes the worgen until the catapults bring him down.
+// Gorerot 38331: out of reach on the roof of the jail until he leaps down on the worgen, then smashes them until the catapults
+// bring him down.
 struct npc_gorerot : public ScriptedAI
 {
-    npc_gorerot(Creature* creature) : ScriptedAI(creature) { }
+    npc_gorerot(Creature* creature) : ScriptedAI(creature) { Perch(); }
+
+    void JustRespawned() override
+    {
+        Perch();
+        ScriptedAI::JustRespawned();
+    }
 
     void Reset() override
     {
         _scheduler.CancelAll();
+    }
+
+    void DoAction(int32 action) override
+    {
+        if (action != GilneasBattle::ACTION_GOREROT_LEAP || _down)
+            return;
+
+        _down = true;
+        me->SetHomePosition(GilneasBattle::GorerotGroundPos);
+        me->GetMotionMaster()->MoveJump(GilneasBattle::GorerotGroundPos, 20.0f, 15.0f, GilneasBattle::POINT_GOREROT_LANDED);
+    }
+
+    void MovementInform(uint32 type, uint32 id) override
+    {
+        if (type != EFFECT_MOTION_TYPE || id != GilneasBattle::POINT_GOREROT_LANDED)
+            return;
+
+        me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
+        me->SetReactState(REACT_AGGRESSIVE);
+        if (Unit* enemy = me->SelectNearestTarget(40.0f))
+            AttackStart(enemy);
+    }
+
+    void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType /*dmgType*/) override
+    {
+        if (GilneasBattle::IsSparringPartner(attacker) && me->HealthBelowPctDamaged(80, damage))
+            damage = 0;
+    }
+
+    void JustDied(Unit* /*killer*/) override
+    {
+        using namespace GilneasBattle;
+
+        if (Creature* darius = me->FindNearestCreature(NPC_DARIUS_CROWLEY_BATTLE, 150.0f))
+            darius->AI()->Talk(SAY_CROWLEY_JOIN_FATHER);
     }
 
     void EnterCombat(Unit* /*who*/) override
@@ -6517,7 +7652,15 @@ struct npc_gorerot : public ScriptedAI
     }
 
 private:
+    void Perch()
+    {
+        _down = false;
+        me->SetReactState(REACT_PASSIVE);
+        me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
+    }
+
     TaskScheduler _scheduler;
+    bool _down = false;
 };
 
 // King Genn Greymane 38470, Lord Darius Crowley 38415, Lorna Crowley 38426 in the battle. Without a script they got
@@ -6526,7 +7669,75 @@ private:
 // (EN/DE). Their lines come from Liam's script; this AI only fights.
 struct npc_gilneas_battle_no_autotalk : public ScriptedAI
 {
-    npc_gilneas_battle_no_autotalk(Creature* creature) : ScriptedAI(creature) { }
+    npc_gilneas_battle_no_autotalk(Creature* creature) : ScriptedAI(creature) { TakePost(); }
+
+    void JustRespawned() override
+    {
+        TakePost();
+        ScriptedAI::JustRespawned();
+    }
+
+    // King Genn is far above everybody here: left to himself he would clear the court alone, before the army is there.
+    // Each at his own place in the city, they call Liam when a player on the quest is there and no battle is on.
+    void UpdateAI(uint32 diff) override
+    {
+        _checkMs += diff;
+        if (_checkMs >= 5000)
+        {
+            _checkMs = 0;
+            CallLiam();
+        }
+
+        ScriptedAI::UpdateAI(diff);
+    }
+
+    void CallLiam()
+    {
+        using namespace GilneasBattle;
+
+        float range = 70.0f;
+        int32 action = ACTION_RESUME_AT_THE_BRIDGE;
+        if (me->GetEntry() == NPC_DARIUS_CROWLEY_BATTLE)
+        {
+            range = 90.0f;
+            action = ACTION_RESUME_AT_THE_BARRICADE;
+        }
+        else if (me->GetEntry() == NPC_GENN_BATTLE)
+        {
+            range = 150.0f;
+            action = ACTION_RESUME_AT_THE_COURT;
+        }
+
+        std::list<Player*> players;
+        me->GetPlayerListInGrid(players, range);
+        for (Player* player : players)
+        {
+            if (!player->IsAlive() || player->GetQuestStatus(QUEST_THE_BATTLE_FOR_GILNEAS_CITY) != QUEST_STATUS_INCOMPLETE)
+                continue;
+
+            me->GetMap()->LoadGrid(-1408.7f, 1260.0f);
+            if (Creature* liam = GetBattleLiam(me))
+                liam->AI()->DoAction(action);
+            return;
+        }
+    }
+
+    uint32 _checkMs = 0;
+
+    void TakePost()
+    {
+        bool const waits = me->GetEntry() == GilneasBattle::NPC_GENN_BATTLE;
+        me->SetReactState(waits ? REACT_PASSIVE : REACT_AGGRESSIVE);
+        if (waits)
+            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
+    }
+
+    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/) override
+    {
+        // they all have a part to play until the end
+        if (me->HealthBelowPctDamaged(30, damage))
+            damage = 0;
+    }
 };
 
 // Admiral Nightwind 36616: quest 14434 "Rut'theran Village" ends the Gilneas chain with the passage to Teldrassil.
@@ -6574,65 +7785,54 @@ struct npc_gilneas_orc_invader : public ScriptedAI
     }
 };
 
-// Quest 24902 "The Hunt For Sylvanas": Tobias Mistmantle 38507, summoned by Lorna 38611 on accept. The SmartAI ran his
-// route on fixed timers and leapt 65 yd onto the roofs at speed 20, so he "teleported" away and never waited. Same
-// route (smart_scripts targets + waypoints 38507/385070/385071), but every marked step waits for a player on the quest
-// within 25 yd (60 s cap so he can't hang), and the leaps are slower. The eavesdrop scene and the credit stay in the
-// SmartAI of Sylvanas 38530 / Warhowl 38533 / Crenshaw 38537, summoned at the end like before.
+// Quest 24902 "The Hunt For Sylvanas": Tobias Mistmantle 38507 comes to the player in the inn when he takes the quest from Lorna
+// Crowley 38611, and leads him along the canal, up to the walkway of the cathedral, where they spy on Sylvanas. Route and rhythm
+// are the retail ones (sniff published in ShatterCore, gilneas_chapter_4.cpp). He goes on only while his player keeps up; a player
+// who lost him, or logged out, finds him again next to Lorna. The scene and the credit stay in the SmartAI of Sylvanas 38530,
+// Warhowl 38533 and Crenshaw 38537, summoned at the end.
 namespace HuntForSylvanas
 {
     enum
     {
         QUEST_HUNT_FOR_SYLVANAS = 24902,
+        NPC_TOBIAS_HUNT         = 38507,
         NPC_SYLVANAS_HUNT       = 38530,
         NPC_GENERAL_WARHOWL     = 38533,
         NPC_HIGH_EXECUTOR       = 38537,
+        NPC_FORSAKEN_GENERAL    = 38617,
 
-        STEP_TALK               = 0,
-        STEP_TALK_PLAYER        = 1,
-        STEP_JUMP               = 2,
-        STEP_MOVE               = 3,
-        STEP_FINALE             = 4,
+        SAY_TOBIAS_AT_ONCE      = 0,
+        SAY_TOBIAS_FOLLOW       = 1,
+        SAY_TOBIAS_NOT_SEEN     = 2,
+        SAY_TOBIAS_HIDE         = 4,
+        SAY_TOBIAS_HEARD        = 5,
+        SAY_GENERAL_READY       = 0,
 
-        POINT_STEP              = 1,
+        // Lorna stands in the phase of the battle too: what she summons would get its soldiers on its back
+        PHASE_HUNT              = 524288 | 2097152,
+
+        POINT_ROUTE             = 100,
+        ROUTE_GENERAL           = 8,    // where they overhear the Forsaken General
     };
 
-    struct HuntStep
+    Position const TobiasStart = { -1656.60f, 1602.85f, 23.52f, 4.199f };
+    Position const TobiasHides = { -1617.58f, 1531.64f, 26.23f, 1.571f };
+
+    Position const Route[] =
     {
-        uint8 Type;
-        Position Pos;
-        int8 Talk;
-        uint32 DelayMs;     // before the step
-        bool WaitPlayer;    // a player on the quest must be close before the step runs
+        { -1648.38f, 1619.91f, 20.49f, 0.0f }, { -1627.25f, 1612.77f, 21.70f, 0.0f }, { -1589.10f, 1606.64f, 21.60f, 0.0f },
+        { -1578.49f, 1628.04f, 20.61f, 0.0f }, { -1557.69f, 1622.51f, 20.73f, 0.0f }, { -1541.38f, 1615.75f, 20.49f, 0.0f },
+        { -1523.84f, 1608.76f, 20.49f, 0.0f }, { -1497.43f, 1579.61f, 20.49f, 0.0f }, { -1490.69f, 1576.04f, 20.49f, 0.0f },
+        { -1525.43f, 1582.96f, 26.67f, 0.0f }, { -1546.72f, 1569.55f, 29.28f, 0.0f }, { -1561.21f, 1566.29f, 29.28f, 0.0f },
+        { -1566.11f, 1552.46f, 29.28f, 0.0f }, { -1586.55f, 1530.87f, 29.28f, 0.0f }, { -1603.38f, 1532.59f, 29.30f, 0.0f },
+        { -1609.75f, 1535.88f, 29.30f, 0.0f },
     };
 
-    HuntStep const Steps[] =
+    // Over the canal, down into the street, over a low wall: the player finds his own way and is waited for on the other side.
+    inline bool IsLeap(size_t point)
     {
-        { STEP_TALK,        { },                                  0, 4000, false }, // "Let us go at once."
-        { STEP_TALK,        { },                                  1, 4000, false }, // "Follow Tobias ..." emote
-        { STEP_TALK_PLAYER, { },                                  2, 4000, false }, // "Let's do our best not to be seen"
-        { STEP_JUMP,        { -1590.24f, 1606.87f, 21.59f },     -1, 3000, true  },
-        { STEP_JUMP,        { -1576.35f, 1627.63f, 20.64f },     -1, 1000, true  },
-        { STEP_MOVE,        { -1555.59f, 1619.31f, 20.83f },     -1,  500, true  },
-        { STEP_JUMP,        { -1538.74f, 1618.07f, 20.49f },     -1,  500, true  },
-        { STEP_MOVE,        { -1514.53f, 1603.12f, 20.49f },     -1,  500, true  },
-        { STEP_MOVE,        { -1504.51f, 1583.39f, 20.49f },     -1,    0, false },
-        { STEP_MOVE,        { -1491.99f, 1576.42f, 20.49f },     -1,    0, false },
-        { STEP_TALK_PLAYER, { },                                  5, 2000, true  }, // "Did you hear that, $n? ..."
-        { STEP_MOVE,        { -1505.06f, 1582.71f, 20.49f },     -1, 3000, false },
-        { STEP_MOVE,        { -1520.19f, 1582.69f, 26.27f },     -1,    0, false },
-        { STEP_MOVE,        { -1534.11f, 1580.41f, 26.96f },     -1,    0, true  }, // up on the roofs
-        { STEP_MOVE,        { -1550.85f, 1567.72f, 29.22f },     -1,    0, false },
-        { STEP_MOVE,        { -1557.66f, 1567.85f, 29.20f },     -1,    0, false },
-        { STEP_MOVE,        { -1566.24f, 1559.66f, 29.19f },     -1,    0, true  },
-        { STEP_MOVE,        { -1566.93f, 1551.57f, 29.23f },     -1,    0, false },
-        { STEP_MOVE,        { -1588.49f, 1529.09f, 29.23f },     -1,    0, false },
-        { STEP_MOVE,        { -1593.30f, 1527.39f, 29.23f },     -1,    0, false },
-        { STEP_MOVE,        { -1599.47f, 1528.52f, 29.24f },     -1,    0, false },
-        { STEP_MOVE,        { -1610.49f, 1535.68f, 29.23f },     -1,    0, true  },
-        { STEP_JUMP,        { -1613.60f, 1538.48f, 27.27f },     -1,  500, false },
-        { STEP_FINALE,      { },                                  4,  500, false }, // "Quick! Hide in the water!"
-    };
+        return point == 2 || point == 3 || point == 5;
+    }
 
     Position const SummonPos[] =
     {
@@ -6640,119 +7840,172 @@ namespace HuntForSylvanas
         { -1571.86f, 1539.48f, 29.21f, 3.98f },     // General Warhowl
         { -1569.67f, 1537.31f, 29.219f, 3.92f },    // High Executor Crenshaw
     };
-
-    uint32 const WaitCapMs = 60000;
-    float const WaitRange = 25.0f;
 }
 
 struct npc_tobias_mistmantle_hunt : public ScriptedAI
 {
-    npc_tobias_mistmantle_hunt(Creature* creature) : ScriptedAI(creature) { }
-
-    void Reset() override
+    npc_tobias_mistmantle_hunt(Creature* creature) : ScriptedAI(creature)
     {
         me->SetReactState(REACT_PASSIVE);
         me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
     }
 
-    void TalkTo(int8 id)
-    {
-        Player* player = FindQuestPlayer(60.0f);
-        Talk(uint8(id), player ? player->GetGUID() : ObjectGuid::Empty);
-    }
+    void AttackStart(Unit* /*who*/) override { }
+    void EnterEvadeMode() override { }
 
-    Player* FindQuestPlayer(float range) const
+    void SetGUID(ObjectGuid const& guid, int32 /*id*/) override
     {
-        std::list<Player*> players;
-        me->GetPlayerListInGrid(players, range);
-        for (Player* player : players)
-            if (player->GetQuestStatus(HuntForSylvanas::QUEST_HUNT_FOR_SYLVANAS) == QUEST_STATUS_INCOMPLETE)
-                return player;
-        return nullptr;
+        using namespace HuntForSylvanas;
+
+        _playerGuid = guid;
+        _scheduler.Schedule(500ms, [this](TaskContext /*context*/) { Talk(SAY_TOBIAS_AT_ONCE, _playerGuid); });
+        _scheduler.Schedule(4s, [this](TaskContext /*context*/) { Talk(SAY_TOBIAS_FOLLOW, _playerGuid); });
+        _scheduler.Schedule(6s, [this](TaskContext /*context*/) { _leading = true; });
+        _scheduler.Schedule(12s, [this](TaskContext /*context*/) { Talk(SAY_TOBIAS_NOT_SEEN, _playerGuid); });
     }
 
     void MovementInform(uint32 type, uint32 id) override
     {
-        if ((type == POINT_MOTION_TYPE || type == EFFECT_MOTION_TYPE) && id == HuntForSylvanas::POINT_STEP && _moving)
-        {
-            _moving = false;
-            NextStep();
-        }
-    }
-
-    void NextStep()
-    {
-        ++_step;
-        _delayMs = 0;
-        _waitMs = 0;
-    }
-
-    void RunStep()
-    {
         using namespace HuntForSylvanas;
-        HuntStep const& step = Steps[_step];
-        switch (step.Type)
+
+        if ((type != POINT_MOTION_TYPE && type != EFFECT_MOTION_TYPE) || id != uint32(POINT_ROUTE) + _next)
+            return;
+
+        _moving = false;
+        if (_next == ROUTE_GENERAL)
         {
-            case STEP_TALK:
-                Talk(uint8(step.Talk));
-                NextStep();
-                break;
-            case STEP_TALK_PLAYER:
-                TalkTo(step.Talk);
-                NextStep();
-                break;
-            case STEP_JUMP:
-                _moving = true;
-                me->GetMotionMaster()->MoveJump(step.Pos, 12.0f, 10.0f, POINT_STEP);
-                break;
-            case STEP_MOVE:
-                _moving = true;
-                me->SetWalk(false);
-                me->GetMotionMaster()->MovePoint(POINT_STEP, step.Pos);
-                break;
-            case STEP_FINALE:
-                TalkTo(step.Talk);
-                me->SummonCreature(NPC_SYLVANAS_HUNT, SummonPos[0], TEMPSUMMON_TIMED_DESPAWN, 120000);
-                me->SummonCreature(NPC_GENERAL_WARHOWL, SummonPos[1], TEMPSUMMON_TIMED_DESPAWN, 120000);
-                me->SummonCreature(NPC_HIGH_EXECUTOR, SummonPos[2], TEMPSUMMON_TIMED_DESPAWN, 120000);
-                me->DespawnOrUnsummon(150000);
-                NextStep();
-                break;
-            default:
-                NextStep();
-                break;
+            _leading = false;
+            _scheduler.Schedule(2s, [this](TaskContext /*context*/)
+            {
+                if (Creature* general = me->FindNearestCreature(NPC_FORSAKEN_GENERAL, 60.0f))
+                    general->AI()->Talk(SAY_GENERAL_READY);
+            });
+            _scheduler.Schedule(11s, [this](TaskContext /*context*/) { Talk(SAY_TOBIAS_HEARD, _playerGuid); });
+            _scheduler.Schedule(15s, [this](TaskContext /*context*/) { _leading = true; });
         }
+
+        if (++_next >= std::size(Route))
+            _scheduler.Schedule(1ms, [this](TaskContext /*context*/) { Hide(); });
     }
 
     void UpdateAI(uint32 diff) override
     {
         using namespace HuntForSylvanas;
 
-        if (_moving || _step >= uint8(sizeof(Steps) / sizeof(Steps[0])))
-            return;
+        _scheduler.Update(diff);
 
-        HuntStep const& step = Steps[_step];
-        if (_delayMs < step.DelayMs)
+        if (_checkMs > diff)
         {
-            _delayMs += diff;
+            _checkMs -= diff;
             return;
         }
 
-        if (step.WaitPlayer)
+        _checkMs = 500;
+        Player* player = ObjectAccessor::GetPlayer(*me, _playerGuid);
+        if (!_hidden && (!player || player->GetQuestStatus(QUEST_HUNT_FOR_SYLVANAS) != QUEST_STATUS_INCOMPLETE || !me->IsWithinDistInMap(player, 200.0f)))
         {
-            _waitMs += diff;
-            if (!FindQuestPlayer(WaitRange) && _waitMs < WaitCapMs)
-                return;
+            // gone, or far away: he will be waiting next to Lorna
+            me->DespawnOrUnsummon();
+            return;
         }
 
-        RunStep();
+        if (!_leading || _hidden || !player)
+            return;
+
+        if (!me->IsWithinDistInMap(player, 35.0f))
+        {
+            if (!_waiting && !_moving)
+            {
+                _waiting = true;
+                me->SetFacingToObject(player);
+            }
+            return;
+        }
+
+        _waiting = false;
+        if (!_moving && _next < std::size(Route))
+        {
+            _moving = true;
+            me->SetWalk(false);
+            if (IsLeap(_next))
+                me->GetMotionMaster()->MoveJump(Route[_next], 22.0f, 12.0f, POINT_ROUTE + _next);
+            else
+                me->GetMotionMaster()->MovePoint(POINT_ROUTE + _next, Route[_next]);
+        }
     }
 
 private:
-    uint8 _step = 0;
-    uint32 _delayMs = 0;
-    uint32 _waitMs = 0;
+    // "Quick! Hide in the water!"
+    void Hide()
+    {
+        using namespace HuntForSylvanas;
+
+        _hidden = true;
+        Talk(SAY_TOBIAS_HIDE, _playerGuid);
+        me->GetMotionMaster()->MoveJump(TobiasHides, 10.0f, 10.0f);
+        me->SummonCreature(NPC_SYLVANAS_HUNT, SummonPos[0], TEMPSUMMON_TIMED_DESPAWN, 120000);
+        me->SummonCreature(NPC_GENERAL_WARHOWL, SummonPos[1], TEMPSUMMON_TIMED_DESPAWN, 120000);
+        me->SummonCreature(NPC_HIGH_EXECUTOR, SummonPos[2], TEMPSUMMON_TIMED_DESPAWN, 120000);
+        me->DespawnOrUnsummon(130000);
+    }
+
+    TaskScheduler _scheduler;
+    ObjectGuid _playerGuid;
+    size_t _next = 0;
+    uint32 _checkMs = 500;
+    bool _leading = false;
     bool _moving = false;
+    bool _waiting = false;
+    bool _hidden = false;
+};
+
+// Lorna Crowley 38611, in the inn of Greymane Court.
+struct npc_lorna_crowley_inn : public ScriptedAI
+{
+    npc_lorna_crowley_inn(Creature* creature) : ScriptedAI(creature) { }
+
+    void sQuestAccept(Player* player, Quest const* quest) override
+    {
+        if (quest->GetQuestId() == HuntForSylvanas::QUEST_HUNT_FOR_SYLVANAS)
+            CallTobias(player);
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        if (_checkMs > diff)
+            _checkMs -= diff;
+        else
+        {
+            _checkMs = 4000;
+            std::list<Player*> players;
+            me->GetPlayerListInGrid(players, 25.0f);
+            for (Player* player : players)
+                if (player->IsAlive() && player->GetQuestStatus(HuntForSylvanas::QUEST_HUNT_FOR_SYLVANAS) == QUEST_STATUS_INCOMPLETE)
+                    CallTobias(player);
+        }
+
+        ScriptedAI::UpdateAI(diff);
+    }
+
+private:
+    void CallTobias(Player* player)
+    {
+        using namespace HuntForSylvanas;
+
+        ObjectGuid& tobiasGuid = _guides[player->GetGUID()];
+        if (ObjectAccessor::GetCreature(*me, tobiasGuid))
+            return;
+
+        if (TempSummon* tobias = me->SummonCreature(NPC_TOBIAS_HUNT, TobiasStart, TEMPSUMMON_MANUAL_DESPAWN, 0, 0, player->GetGUID()))
+        {
+            tobias->SetPhaseMask(PHASE_HUNT, true);
+            tobiasGuid = tobias->GetGUID();
+            tobias->AI()->SetGUID(player->GetGUID(), 0);
+        }
+    }
+
+    std::map<ObjectGuid, ObjectGuid> _guides;
+    uint32 _checkMs = 4000;
 };
 
 // Lady Sylvanas Windrunner 38469 (static, Greymane Court): cannot be killed; at 25% (or on Liam's time cap) she
@@ -6763,11 +8016,41 @@ struct npc_lady_sylvanas_gilneas : public ScriptedAI
 
     void Reset() override
     {
+        // once her banshees are gone she stays open to attack until her respawn, even when everybody lets go of her
+        if (!_liamGuid.IsEmpty())
+            return;
+
         _finale = false;
         _requestFinale = false;
-        _liamGuid.Clear();
         me->SetReactState(REACT_AGGRESSIVE);
         me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NON_ATTACKABLE);
+        me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
+    }
+
+    void JustRespawned() override
+    {
+        _liamGuid.Clear();
+        ScriptedAI::JustRespawned();
+        Reset();
+    }
+
+    // She never leaves the middle of the court: the last scene is played around her, Liam falls right before her.
+    void AttackStart(Unit* who) override
+    {
+        if (who && me->Attack(who, true))
+            me->SetFacingToObject(who);
+    }
+
+    void EnterEvadeMode() override
+    {
+        if (_liamGuid.IsEmpty())
+        {
+            ScriptedAI::EnterEvadeMode();
+            return;
+        }
+
+        me->CombatStop(true);
+        me->DeleteThreatList();
     }
 
     void SetGUID(ObjectGuid const& guid, int32 id) override
@@ -6775,21 +8058,27 @@ struct npc_lady_sylvanas_gilneas : public ScriptedAI
         if (id == GilneasBattle::GUID_BATTLE_LIAM)
         {
             _liamGuid = guid;
-            // The fork template has UNIT_FLAG_IMMUNE_TO_PC (MoP 5.4.8: 0); players join the fight once Liam arrives.
-            // The template flags come back with her respawn after the finale despawn.
-            me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC);
+            // her banshees are gone; she fights from the saddle
+            me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_IMMUNE_TO_NPC);
             // Template boss health (~843k) left level 10-13 players hitting her for the whole 2 min cap; retail is a
-            // short scripted fight. 25% of this is reached in well under a minute by the army and a few players.
+            // short scripted fight. 25% of this is reached in about half a minute.
             // Her respawn after the finale despawn restores the template health.
-            if (me->GetMaxHealth() > 60000)
+            if (me->GetMaxHealth() > 30000)
             {
-                me->SetMaxHealth(60000);
+                me->SetMaxHealth(30000);
                 me->SetFullHealth();
             }
         }
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*dmgType*/) override
+    // Level 88 against players of level 13: she wears them down until the king takes her on, she does not kill them in one blow.
+    void DamageDealt(Unit* victim, uint32& damage, DamageEffectType /*damageType*/) override
+    {
+        if (victim->GetEntry() != GilneasBattle::NPC_GENN_BATTLE)
+            damage = std::min<uint32>(damage, victim->CountPctFromMaxHealth(8));
+    }
+
+    void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType /*dmgType*/) override
     {
         using namespace GilneasBattle;
 
@@ -6798,6 +8087,10 @@ struct npc_lady_sylvanas_gilneas : public ScriptedAI
             damage = 0;
             return;
         }
+
+        // the king brings her down in about half a minute, the players make it shorter
+        if (damage && attacker && attacker->GetEntry() == NPC_GENN_BATTLE)
+            damage = me->CountPctFromMaxHealth(5);
 
         if (!me->HealthBelowPctDamaged(25, damage))
             return;
@@ -6821,7 +8114,7 @@ struct npc_lady_sylvanas_gilneas : public ScriptedAI
         DoCastAOE(SPELL_BANSHEE_QUEENS_WAIL, true);
     }
 
-    void UpdateAI(uint32 /*diff*/) override
+    void UpdateAI(uint32 diff) override
     {
         if (_requestFinale && !_finale)
         {
@@ -6834,11 +8127,26 @@ struct npc_lady_sylvanas_gilneas : public ScriptedAI
         if (_finale || !UpdateVictim())
             return;
 
-        DoMeleeAttackIfReady();
+        if (me->IsWithinMeleeRange(me->getVictim()))
+        {
+            DoMeleeAttackIfReady();
+            return;
+        }
+
+        if (_shootMs > diff)
+        {
+            _shootMs -= diff;
+            return;
+        }
+
+        _shootMs = 2500;
+        me->SetFacingToObject(me->getVictim());
+        DoCastVictim(GilneasBattle::SPELL_SHOOT_ARROW, true);
     }
 
 private:
     ObjectGuid _liamGuid;
+    uint32 _shootMs = 1000;
     bool _finale = false;
     bool _requestFinale = false;
 };
@@ -6853,48 +8161,63 @@ public:
     {
         npc_krennan_aranas_battleAI(Creature* creature) : ScriptedAI(creature) { }
 
-        Creature* GetBattleLiam() const
+        Creature* GetLiam()
         {
             Creature* liam = ObjectAccessor::GetCreature(*me, _liamGuid);
-            if (liam && liam->IsAlive() && liam->IsAIEnabled && liam->AI()->GetData(GilneasBattle::DATA_BATTLE_RUNNING))
-                return liam;
-            return nullptr;
+            if (!liam)
+                liam = GilneasBattle::GetBattleLiam(me);
+            _liamGuid = liam ? liam->GetGUID() : ObjectGuid::Empty;
+            return liam;
+        }
+
+        bool IsBattleRunning() const
+        {
+            Creature* liam = ObjectAccessor::GetCreature(*me, _liamGuid);
+            return liam && liam->IsAlive() && liam->IsAIEnabled && liam->AI()->GetData(GilneasBattle::DATA_BATTLE_RUNNING);
         }
 
         uint32 GetData(uint32 type) const override
         {
-            return type == GilneasBattle::DATA_BATTLE_RUNNING ? uint32(GetBattleLiam() != nullptr) : 0;
+            return type == GilneasBattle::DATA_BATTLE_RUNNING ? uint32(IsBattleRunning()) : 0;
         }
 
         ObjectGuid GetGUID(int32 id) override
         {
-            if (id == GilneasBattle::GUID_BATTLE_LIAM)
-                if (Creature* liam = GetBattleLiam())
-                    return liam->GetGUID();
-            return ObjectGuid::Empty;
+            return id == GilneasBattle::GUID_BATTLE_LIAM && IsBattleRunning() ? _liamGuid : ObjectGuid::Empty;
         }
 
         void DoAction(int32 action) override
         {
             using namespace GilneasBattle;
 
-            if (action == ACTION_START_BATTLE)
+            if (action == ACTION_START_BATTLE || action == ACTION_RESET_BATTLE)
+                if (Creature* liam = GetLiam())
+                    liam->AI()->DoAction(action);
+        }
+
+        // Lorna Crowley 37783, when a player takes the quest from her
+        void SetData(uint32 type, uint32 /*data*/) override
+        {
+            using namespace GilneasBattle;
+
+            if (type != DATA_QUEST_TAKEN)
+                return;
+
+            GetLiam();
+            if (!IsBattleRunning())
             {
-                if (GetBattleLiam())
-                    return;
-                if (TempSummon* liam = me->SummonCreature(NPC_PRINCE_LIAM_BATTLE, LiamStartPos, TEMPSUMMON_MANUAL_DESPAWN))
+                DoAction(ACTION_START_BATTLE);
+                return;
+            }
+
+            std::list<Player*> players;
+            me->GetPlayerListInGrid(players, 60.0f);
+            for (Player* player : players)
+                if (player->GetQuestStatus(QUEST_THE_BATTLE_FOR_GILNEAS_CITY) == QUEST_STATUS_INCOMPLETE)
                 {
-                    liam->SetPhaseMask(PHASEMASK_BATTLE, true);
-                    _liamGuid = liam->GetGUID();
-                    liam->AI()->DoAction(ACTION_START_BATTLE);
+                    Talk(SAY_KRENNAN_JOIN, player->GetGUID());
+                    return;
                 }
-            }
-            else if (action == ACTION_RESET_BATTLE)
-            {
-                if (Creature* liam = ObjectAccessor::GetCreature(*me, _liamGuid))
-                    liam->AI()->DoAction(ACTION_RESET_BATTLE);
-                _liamGuid.Clear();
-            }
         }
 
     private:
@@ -7921,7 +9244,9 @@ void AddSC_gilneas()
     new spell_gilneas_catapult_fiery_boulder();
     new npc_bloodfang_stalker_c1();
     new npc_gilnean_crow();
-    new npc_captured_riding_bat();
+    RegisterCreatureAI(npc_captured_riding_bat);
+    RegisterCreatureAI(npc_forsaken_catapult_invasion);
+    RegisterCreatureAI(npc_gilneas_tunnel_vermin);
     RegisterCreatureAI(npc_gilneas_children);
     RegisterCreatureAI(npc_drowning_watchman);
     RegisterCreatureAI(npc_lucius_the_cruel);
@@ -7939,13 +9264,20 @@ void AddSC_gilneas()
     RegisterCreatureAI(npc_taldoren_tracker);
     RegisterCreatureAI(npc_tobias_mistmantle_cabin);
     RegisterSpellScript(spell_gilneas_horn_of_taldoren);
+    RegisterSpellScript(spell_gilneas_emberstone_cannon);
+    RegisterSpellScript(spell_gilneas_rapier_of_the_patriots);
+    new player_gilneas_battle_guardians();
     RegisterCreatureAI(npc_stout_mountain_horse);
     new npc_krennan_aranas_battle();
     RegisterCreatureAI(npc_prince_liam_greymane_gilneas);
     RegisterCreatureAI(npc_gilnean_militia_battle);
+    RegisterCreatureAI(npc_gilneas_battle_fighter);
+    RegisterCreatureAI(npc_gilneas_soultethered_banshee);
+    RegisterCreatureAI(npc_prince_liam_greymane_dying);
     RegisterCreatureAI(npc_lady_sylvanas_gilneas);
     RegisterCreatureAI(npc_gilneas_battle_no_autotalk);
     RegisterCreatureAI(npc_tobias_mistmantle_hunt);
+    RegisterCreatureAI(npc_lorna_crowley_inn);
     RegisterCreatureAI(npc_gilneas_orc_invader);
     RegisterCreatureAI(npc_admiral_nightwind_gilneas);
     RegisterCreatureAI(npc_gorerot);
