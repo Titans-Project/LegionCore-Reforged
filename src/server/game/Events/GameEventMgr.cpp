@@ -1254,7 +1254,8 @@ uint32 GameEventMgr::Update()                               // return the next e
         else
         {
             //TC_LOG_DEBUG("misc", "GameEvent %u is not active", itr->first);
-            if (IsActiveEvent(itr))
+            // an internal event is started and stopped by its script only
+            if (IsActiveEvent(itr) && mGameEvent[itr].state != GAMEEVENT_INTERNAL)
                 deactivate.insert(itr);
             else
             {
