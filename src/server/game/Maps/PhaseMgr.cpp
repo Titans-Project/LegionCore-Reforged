@@ -135,6 +135,10 @@ void PhaseMgr::Recalculate()
     player->SetPhaseId(phaseIds, true);
 
     player->NeedPhaseRecalculate = false;
+
+    // a recalculation run after the last update (leaving GM mode) must still reach the player
+    if (_UpdateFlags)
+        player->NeedPhaseUpdate = true;
 }
 
 inline bool PhaseMgr::CheckDefinition(PhaseDefinition const* phaseDefinition)
