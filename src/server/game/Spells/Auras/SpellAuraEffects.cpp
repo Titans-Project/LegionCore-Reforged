@@ -420,7 +420,7 @@ pAuraEffectHandler AuraEffectHandler[TOTAL_AURAS]=
     &AuraEffect::HandleAuraModResiliencePct,                      //309 SPELL_AURA_MOD_RESILIENCE_PCT
     &AuraEffect::HandleNoImmediateEffect,                         //310 SPELL_AURA_MOD_CREATURE_AOE_DAMAGE_AVOIDANCE implemented in Spell::CalculateDamageDone
     &AuraEffect::HandleNULL,                                      //311 SPELL_AURA_311
-    &AuraEffect::HandleAnimReplacementSet,                        //312 SPELL_AURA_ANIM_REPLACEMENT_SET
+    &AuraEffect::HandleNULL,                                      //312 SPELL_AURA_ANIM_REPLACEMENT_SET implemented clientside
     &AuraEffect::HandleNULL,                                      //313 SPELL_AURA_313
     &AuraEffect::HandlePreventResurrection,                       //314 SPELL_AURA_PREVENT_RESURRECTION
     &AuraEffect::HandleNULL,                                      //315 SPELL_AURA_UNDERWATER_WALKING
@@ -9192,21 +9192,6 @@ void AuraEffect::HandleDisableMovementForce(AuraApplication const* aurApp, uint8
     if (ObjectGuid forceGuid = player->GetForceGUID())
         if (AreaTrigger const* at = ObjectAccessor::GetAreaTrigger(*player, forceGuid))
             player->SendMovementForce(at);
-}
-
-void AuraEffect::HandleAnimReplacementSet(AuraApplication const* aurApp, uint8 mode, bool apply) const
-{
-    if (!(mode & AURA_EFFECT_HANDLE_REAL))
-        return;
-
-    Unit* target = aurApp->GetTarget();
-    if (!target)
-        return;
-
-    uint16 animid = GetSpellInfo()->GetEffect(GetEffIndex(), m_diffMode)->MiscValue;
-
-    if (animid != 61)
-        target->SetAnimKitId(apply ? animid : 0);
 }
 
 void AuraEffect::HandleAllowUsingGameobjectsWhileMounted(AuraApplication const* aurApp, uint8 mode, bool apply) const

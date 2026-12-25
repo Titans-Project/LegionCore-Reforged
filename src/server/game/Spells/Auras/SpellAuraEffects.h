@@ -1,5 +1,16 @@
+////////////////////////////////////////////
+///                                      ///
+///         LEGIONCORE REFORGED          ///
+///    Copyright 2026 Titans-Project     ///
+///         All Rights Reserved.         ///
+///                                      ///
+///      Based on TrinityCore code       ///
+///   Copyright 2008-2012 TrinityCore    ///
+///   <http://www.trinitycore.org/>      ///
+///                                      ///
+////////////////////////////////////////////
+
 /*
- * Copyright (C) 2008-2012 TrinityCore <http://www.trinitycore.org/>
  * Copyright (C) 2005-2009 MaNGOS <http://getmangos.com/>
  *
  * This program is free software; you can redistribute it and/or modify it
@@ -333,7 +344,6 @@ class TC_GAME_API AuraEffect
         void HandleSummonController(AuraApplication const* aurApp, uint8 mode, bool apply) const;
         void HandleModNextSpell(AuraApplication const* aurApp, uint8 mode, bool apply) const;
         void HandleDisableMovementForce(AuraApplication const* aurApp, uint8 mode, bool apply) const;
-        void HandleAnimReplacementSet(AuraApplication const* aurApp, uint8 mode, bool apply) const;
         void HandleAuraModNoActions(AuraApplication const* aurApp, uint8 mode, bool apply) const;
         void HandleDisableGravity(AuraApplication const* aurApp, uint8 mode, bool apply) const;
         void HandlePeriodicDummyAuraTick(Unit* target, Unit* caster, SpellEffIndex effIndex) const;
