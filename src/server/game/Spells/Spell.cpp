@@ -5014,6 +5014,19 @@ void Spell::SendSpellCooldown()
         return;
 
     _player->AddSpellAndCategoryCooldowns(m_spellInfo, itemEntry, this);
+
+    if (!m_CastItem && m_castItemEntry && (m_castFlags[1] & CAST_FLAG_EX_USE_TOY_SPELL))
+    {
+        uint32 const spellId = m_spellInfo->Id;
+        _player->AddDelayedEvent(200, [_player, spellId]() -> void
+        {
+            if (int32 left = int32(_player->GetSpellCooldownDelay(spellId) * IN_MILLISECONDS))
+            {
+                _player->SendSpellHistoryData();
+                _player->SendSpellCooldown(spellId, 0, left);
+            }
+        });
+    }
 }
 
 void Spell::update(uint32 difftime)
