@@ -16,6 +16,7 @@
  * Scriptnames of files in this file should be prefixed with "spell_item_".
  */
 
+#include "MoveSplineInit.h"
 #include "QuestData.h"
 #include "ScriptedCreature.h"
 #include "ScriptMgr.h"
@@ -4470,6 +4471,92 @@ public:
 	}
 };
 
+static Creature* GetCloudRingCompanion(Player* player)
+{
+    if (Creature* pet = player->GetSummonedBattlePet())
+        return pet;
+    return ObjectAccessor::GetCreature(*player, player->GetCritterGUID());
+}
+
+struct npc_cloud_ring_toy : public ScriptedAI
+{
+    npc_cloud_ring_toy(Creature* creature) : ScriptedAI(creature)
+    {
+        me->SetDisplayId(23257);
+        me->SetObjectScale(0.25f);
+        me->SetReactState(REACT_PASSIVE);
+        me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_NON_ATTACKABLE);
+        me->SetCanFly(true);
+        me->SetDisableGravity(true);
+    }
+
+    void UpdateAI(uint32) override { }
+};
+
+class spell_item_cloud_ring : public SpellScript
+{
+    PrepareSpellScript(spell_item_cloud_ring);
+
+    SpellCastResult CheckCast()
+    {
+        Player* player = GetCaster()->ToPlayer();
+        Creature* pet = player ? GetCloudRingCompanion(player) : nullptr;
+        if (!pet)
+            return SPELL_FAILED_NO_PET;
+
+        BattlePetSpeciesEntry const* species = sDB2Manager.GetSpeciesByCreatureID(pet->GetEntry());
+        if (!pet->CanFly() && !pet->CanHover() && !(species && (species->PetTypeEnum == 1 || species->PetTypeEnum == 2)))
+            return SPELL_FAILED_NO_PET;
+
+        return SPELL_CAST_OK;
+    }
+
+    void HandleDummy(SpellEffIndex)
+    {
+        Player* player = GetCaster()->ToPlayer();
+        Creature* pet = player ? GetCloudRingCompanion(player) : nullptr;
+        if (!pet)
+            return;
+
+        float const o = player->GetOrientation(), dx = std::cos(o), dy = std::sin(o);
+        float const x = player->GetPositionX() + 8.0f * dx, y = player->GetPositionY() + 8.0f * dy;
+        float const z = player->GetPositionZ() + 2.5f;
+
+        Creature* ring = player->SummonCreature(65728, x, y, z, o, TEMPSUMMON_TIMED_DESPAWN, 10000);
+        if (!ring)
+            return;
+
+        ring->AddAura(110671, ring);
+
+        Movement::MoveSplineInit init(*pet);
+        init.Path().push_back(G3D::Vector3(pet->GetPositionX(), pet->GetPositionY(), pet->GetPositionZ()));
+        auto point = [&](float ahead, float side, float height)
+        {
+            init.Path().push_back(G3D::Vector3(player->GetPositionX() + ahead * dx - side * dy,
+                player->GetPositionY() + ahead * dy + side * dx, player->GetPositionZ() + height));
+        };
+        point(4.0f, 0.0f, 2.5f);
+        point(8.0f, 0.0f, 2.5f);
+        point(11.0f, 0.0f, 2.5f);
+        point(11.0f, 3.5f, 2.8f);
+        point(8.0f, 4.5f, 2.8f);
+        point(4.5f, 3.5f, 2.5f);
+        point(2.0f, 1.5f, 2.0f);
+        point(0.5f, 0.5f, 1.5f);
+        init.SetSmooth();
+        init.SetFly();
+        init.SetUncompressed();
+        init.SetVelocity(7.0f);
+        pet->GetMotionMaster()->LaunchMoveSpline(std::move(init), 0, MOTION_SLOT_CONTROLLED);
+    }
+
+    void Register() override
+    {
+        OnCheckCast += SpellCheckCastFn(spell_item_cloud_ring::CheckCast);
+        OnEffectLaunch += SpellEffectFn(spell_item_cloud_ring::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+};
+
 void AddSC_item_spell_scripts()
 {
     // 23074 Arcanite Dragonling
@@ -4542,6 +4629,8 @@ void AddSC_item_spell_scripts()
     RegisterSpellScript(spell_item_raincid_maw);
     RegisterAuraScript(spell_item_rishing_tides);
     RegisterSpellScript(spell_item_hammer_forged);
+    RegisterCreatureAI(npc_cloud_ring_toy);
+    RegisterSpellScript(spell_item_cloud_ring);
     new spell_item_camera_selfie();
     RegisterSpellScript(spell_gamons_heroic_spirit);
     RegisterSpellScript(spell_autographed_hearthstone_card);
